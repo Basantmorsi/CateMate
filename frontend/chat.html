@@ -34,12 +34,6 @@
             </v-avatar>
             <div>
               <div class="text-h6 font-weight-bold">{{ otherName }}</div>
-              <div v-if="catName" class="d-flex align-center text-caption text-medium-emphasis">
-                <v-avatar size="24" class="mr-1" color="surface-variant">
-                  <v-img :src="catPhoto(catId)" :alt="`Photo of ${catName}`" cover></v-img>
-                </v-avatar>
-                Now asking about {{ catName }}
-              </div>
             </div>
           </div>
 
@@ -94,6 +88,42 @@
           <!-- Composer -->
           <v-divider></v-divider>
           <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mt-2">{{ error }}</v-alert>
+          <!-- Which cat the next message is about; defaults to the cat of the conversation -->
+          <div v-if="threadCats.length" class="pt-3">
+            <v-menu>
+              <template v-slot:activator="{ props }">
+                <v-chip v-bind="props" size="small" variant="tonal" color="primary"
+                  :aria-label="replyCat ? `Replying about ${replyCat.name}. Change cat` : 'Replying about no specific cat. Change cat'">
+                  <v-avatar v-if="replyCat" start size="20" color="surface-variant">
+                    <v-img :src="catPhoto(replyCat.id)" alt="" cover></v-img>
+                  </v-avatar>
+                  <v-icon v-else start icon="mdi-cat"></v-icon>
+                  Replying about&nbsp;<strong>{{ replyCat ? replyCat.name : 'no specific cat' }}</strong>
+                  <v-icon end icon="mdi-chevron-down"></v-icon>
+                </v-chip>
+              </template>
+              <v-list density="compact">
+                <v-list-item v-for="c in threadCats" :key="c.id" :active="c.id === replyCatId" @click="replyCatId = c.id">
+                  <template v-slot:prepend>
+                    <v-avatar size="28" class="mr-2" color="surface-variant">
+                      <v-img :src="catPhoto(c.id)" alt="" cover></v-img>
+                    </v-avatar>
+                  </template>
+                  <v-list-item-title>{{ c.name }}</v-list-item-title>
+                  <template v-slot:append>
+                    <v-icon v-if="c.id === replyCatId" icon="mdi-check" size="small"></v-icon>
+                  </template>
+                </v-list-item>
+                <v-list-item :active="replyCatId === null" @click="replyCatId = null">
+                  <template v-slot:prepend><v-icon icon="mdi-close-circle-outline" class="mr-2"></v-icon></template>
+                  <v-list-item-title>No specific cat</v-list-item-title>
+                  <template v-slot:append>
+                    <v-icon v-if="replyCatId === null" icon="mdi-check" size="small"></v-icon>
+                  </template>
+                </v-list-item>
+              </v-list>
+            </v-menu>
+          </div>
           <div class="d-flex align-end pt-3">
             <v-textarea
               v-model="draft"
@@ -143,6 +173,8 @@
           catName: params.get('catName') || '',
           messages: [],
           catPhotos: {},
+          // Cat the next message is about; null means no specific cat.
+          replyCatId: null,
           draft: '',
           loading: true,
           sending: false,
@@ -160,6 +192,18 @@
             )
             .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
         },
+        // Cats this conversation is about (latest first), plus the cat the chat was opened from.
+        threadCats() {
+          const cats = new Map()
+          for (const m of [...this.thread].reverse()) {
+            if (m.cat_id && !cats.has(m.cat_id)) cats.set(m.cat_id, { id: m.cat_id, name: m.cat_name })
+          }
+          if (this.catId && !cats.has(this.catId)) cats.set(this.catId, { id: this.catId, name: this.catName })
+          return [...cats.values()]
+        },
+        replyCat() {
+          return this.threadCats.find(c => c.id === this.replyCatId) || null
+        },
       },
       async mounted() {
         const token = localStorage.getItem('cm_token')
@@ -167,6 +211,8 @@
         this.me = this.decodeOwnerId(token)
         if (!this.otherId || this.otherId === this.me) { window.location.href = '/messages.html'; return }
         await Promise.all([this.fetchMessages(), this.fetchOwner()])
+        // Default: the cat the chat was opened from, else the cat of the latest message.
+        this.replyCatId = this.catId || (this.threadCats[0] ? this.threadCats[0].id : null)
         this.loading = false
         this.scrollToBottom()
         // Not awaited: the cards show the default image at once and the photos
@@ -233,15 +279,12 @@
           this.error = ''
           this.sending = true
           try {
-            // Carry the cat context on the first message, then on whichever cat
-            // the existing thread is already about.
-            const lastCat = this.thread.length ? this.thread[this.thread.length - 1].cat_id : null
             const res = await fetch('/messages/', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', ...this.authHeader() },
               body: JSON.stringify({
                 recipient_id: this.otherId,
-                cat_id: this.catId || lastCat,
+                cat_id: this.replyCatId,
                 content,
               }),
             })
