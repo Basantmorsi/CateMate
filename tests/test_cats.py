@@ -313,3 +313,98 @@ def test_colors_are_distinct_lowercase_and_sorted(client: TestClient, make_owner
     response = client.get("/cats/colors")
     assert response.status_code == 200
     assert response.json() == ["black", "orange"]
+
+
+# ---------- radius filter (max_distance_km) ----------
+
+MUNICH = (48.137, 11.575)
+NEARBY = (48.20, 11.60)    # about 7 km from Munich
+BERLIN = (52.520, 13.405)  # about 504 km from Munich
+
+
+def _radius_setup(session, make_owner, make_breed, make_cat):
+    """A viewer in Munich plus cats in Munich (viewer), nearby, Berlin and nowhere."""
+    viewer = make_owner(name="Viewer")
+    nearby = make_owner(name="Nearby")
+    far = make_owner(name="Far")
+    nowhere = make_owner(name="Nowhere")
+    _locate(session, viewer, *MUNICH)
+    _locate(session, nearby, *NEARBY)
+    _locate(session, far, *BERLIN)
+    breed = make_breed()
+    # created farthest first, so "newest first" would be the opposite of nearest first
+    make_cat(owner_id=far.id, breed_id=breed.id, name="InBerlin")
+    make_cat(owner_id=nowhere.id, breed_id=breed.id, name="NoLocation")
+    make_cat(owner_id=nearby.id, breed_id=breed.id, name="Nearby")
+    make_cat(owner_id=viewer.id, breed_id=breed.id, name="Mine")
+    return viewer
+
+
+def test_radius_keeps_cats_within_it_nearest_first(client: TestClient, session, make_owner, token_for, make_breed, make_cat):
+    viewer = _radius_setup(session, make_owner, make_breed, make_cat)
+    headers = _auth(token_for(viewer.id))
+
+    within_50 = client.get("/cats/search", params={"max_distance_km": 50}, headers=headers)
+    assert _names(within_50) == ["Mine", "Nearby"]
+
+    within_600 = client.get("/cats/search", params={"max_distance_km": 600}, headers=headers)
+    assert _names(within_600) == ["Mine", "Nearby", "InBerlin"]
+
+    # no radius: everything, including the owner without a location, newest first
+    everything = client.get("/cats/search", headers=headers)
+    assert _names(everything) == ["Mine", "Nearby", "NoLocation", "InBerlin"]
+
+
+def test_radius_ties_stay_newest_first(client: TestClient, session, make_owner, token_for, make_breed, make_cat):
+    viewer = make_owner()
+    same_spot = make_owner()
+    _locate(session, viewer, *MUNICH)
+    _locate(session, same_spot, *NEARBY)
+    breed = make_breed()
+    make_cat(owner_id=same_spot.id, breed_id=breed.id, name="First")
+    make_cat(owner_id=same_spot.id, breed_id=breed.id, name="Second")
+
+    response = client.get("/cats/search", params={"max_distance_km": 50}, headers=_auth(token_for(viewer.id)))
+    assert _names(response) == ["Second", "First"]
+
+
+def test_radius_combines_with_other_filters(client: TestClient, session, make_owner, token_for, make_breed, make_cat):
+    viewer = _radius_setup(session, make_owner, make_breed, make_cat)
+    headers = _auth(token_for(viewer.id))
+
+    hidden = client.get("/cats/search", params={"max_distance_km": 50, "hide_mine": True}, headers=headers)
+    assert _names(hidden) == ["Nearby"]
+
+    # make_cat creates FEMALE cats by default, so no MALE cat is within range
+    males = client.get("/cats/search", params={"max_distance_km": 50, "gender": "MALE"}, headers=headers)
+    assert _names(males) == []
+    females = client.get("/cats/search", params={"max_distance_km": 50, "gender": "FEMALE"}, headers=headers)
+    assert _names(females) == ["Mine", "Nearby"]
+
+
+def test_radius_requires_login(client: TestClient):
+    response = client.get("/cats/search", params={"max_distance_km": 50})
+    assert response.status_code == 401
+
+
+def test_radius_requires_viewer_location(client: TestClient, session, make_owner, token_for):
+    viewer = make_owner()
+    viewer.latitude = viewer.longitude = None
+    session.add(viewer)
+    session.commit()
+    response = client.get("/cats/search", params={"max_distance_km": 50}, headers=_auth(token_for(viewer.id)))
+    assert response.status_code == 400
+
+
+def test_radius_must_be_positive(client: TestClient, make_owner, token_for):
+    viewer = make_owner()
+    response = client.get("/cats/search", params={"max_distance_km": 0}, headers=_auth(token_for(viewer.id)))
+    assert response.status_code == 422
+
+
+def test_radius_response_has_no_coordinates(client: TestClient, session, make_owner, token_for, make_breed, make_cat):
+    viewer = _radius_setup(session, make_owner, make_breed, make_cat)
+    cats = client.get("/cats/search", params={"max_distance_km": 50}, headers=_auth(token_for(viewer.id))).json()
+    assert cats
+    for cat in cats:
+        assert "latitude" not in cat and "longitude" not in cat

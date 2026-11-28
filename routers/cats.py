@@ -57,7 +57,8 @@ def get_all_cats(session: SessionDep):
     return cats
 
 # Public Browse search. Registered before /{cat_id}. Every filter is optional and
-# they all combine. A logged-in visitor also gets an approximate distance.
+# they all combine. A logged-in visitor also gets an approximate distance and can
+# limit the results to a radius (nearest first).
 @router.get("/search", response_model=list[CatBrowseRead], status_code=status.HTTP_200_OK)
 def search_cats(
     session: SessionDep,
@@ -69,9 +70,15 @@ def search_cats(
     min_age: int | None = Query(default=None, ge=0),
     max_age: int | None = Query(default=None, ge=0),
     hide_mine: bool = False,
+    max_distance_km: int | None = Query(default=None, ge=1, le=20000),
 ):
     if min_age is not None and max_age is not None and min_age > max_age:
         raise HTTPException(status_code=422, detail="min_age cannot be greater than max_age")
+    if max_distance_km is not None:
+        if viewer is None:
+            raise HTTPException(status_code=401, detail="Log in to search by distance")
+        if viewer.latitude is None or viewer.longitude is None:
+            raise HTTPException(status_code=400, detail="Set your location in your profile first")
 
     query = (
         select(Cat, Owner, City, Breed)
@@ -108,6 +115,13 @@ def search_cats(
             breed_name=breed.name,
             distance_km=distance,
         ))
+
+    if max_distance_km is not None:
+        # Cats whose owner has no location can't be placed, so they drop out.
+        # The query is already newest first and sort() is stable, so cats at the
+        # same distance stay newest first.
+        results = [r for r in results if r.distance_km is not None and r.distance_km <= max_distance_km]
+        results.sort(key=lambda r: r.distance_km)
     return results
 
 # Public: the colours in use, for the Browse colour filter.
