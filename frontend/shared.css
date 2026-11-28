@@ -1,0 +1,4 @@
+/* Loaded in the <head> of every page, before the first paint.
+   Vue removes v-cloak from #app when it mounts, so until then the raw
+   template (the {{ ... }} text) stays hidden instead of flashing on screen. */
+[v-cloak] { display: none !important; }

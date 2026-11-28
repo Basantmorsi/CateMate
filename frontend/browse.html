@@ -12,9 +12,10 @@
     .cm-loading { opacity: .5; pointer-events: none; }
     .cm-mine { border: 2px solid rgb(var(--v-theme-primary)) !important; }
   </style>
+  <link href="/shared.css" rel="stylesheet">
 </head>
 <body>
-  <div id="app">
+  <div id="app" v-cloak>
     <v-app>
       <app-nav current="browse"></app-nav>
 
