@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 from sqlmodel import select, or_
+from CateMate.models.cat import Cat
 from CateMate.models.message import Message
 from CateMate.models.owner import Owner, AllowedGender
 from CateMate.schemas.message import MessageCreate, MessageRead
@@ -9,15 +10,22 @@ from CateMate.db import SessionDep
 router = APIRouter(prefix="/messages", tags=["Messages"])
 
 
+def _to_read(message: Message, cat_name: str | None) -> MessageRead:
+    return MessageRead(**message.model_dump(), cat_name=cat_name)
+
+
 @router.get("/", response_model=list[MessageRead], status_code=status.HTTP_200_OK)
 def get_messages(session: SessionDep, owner_id: CurrentOwnerId):
     # Every message the current user is part of, newest first.
-    messages = session.exec(
-        select(Message)
+    # The cat name comes from an outer join: a message without a cat, or about a
+    # cat that was deleted later, still loads with cat_name None.
+    rows = session.exec(
+        select(Message, Cat.name)
+        .outerjoin(Cat, Message.cat_id == Cat.id)
         .where(or_(Message.sender_id == owner_id, Message.recipient_id == owner_id))
         .order_by(Message.created_at.desc())
     ).all()
-    return messages
+    return [_to_read(message, cat_name) for message, cat_name in rows]
 
 
 @router.post("/", response_model=MessageRead, status_code=status.HTTP_201_CREATED)
@@ -50,4 +58,5 @@ def send_message(data: MessageCreate, session: SessionDep, sender: CurrentOwner)
         session.rollback()
         raise HTTPException(status_code=500, detail="Failed to send message")
 
-    return message
+    cat = session.get(Cat, message.cat_id) if message.cat_id else None
+    return _to_read(message, cat.name if cat else None)

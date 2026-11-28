@@ -150,3 +150,52 @@ def test_deleted_owner_cannot_send_401(client: TestClient, make_owner, token_for
         )
         assert response.status_code == 401
     assert session.exec(select(Message)).all() == []
+
+
+# ---------- cat_name: which cat a message is about ----------
+
+def _send(client, token, recipient_id, content, cat_id=None):
+    response = client.post(
+        "/messages/",
+        json={"recipient_id": recipient_id, "cat_id": cat_id, "content": content},
+        headers=_auth(token),
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+def test_send_message_returns_cat_name(client: TestClient, make_owner, token_for, make_breed, make_cat):
+    sender, recipient = make_owner(), make_owner()
+    cat = make_cat(owner_id=recipient.id, breed_id=make_breed().id, name="Miau")
+    sent = _send(client, token_for(sender.id), recipient.id, "hi", cat.id)
+    assert sent["cat_name"] == "Miau"
+    assert _send(client, token_for(sender.id), recipient.id, "no cat")["cat_name"] is None
+
+
+def test_inbox_has_cat_name_for_each_message(client: TestClient, make_owner, token_for, make_breed, make_cat):
+    sender, recipient = make_owner(), make_owner()
+    breed = make_breed()
+    miau = make_cat(owner_id=recipient.id, breed_id=breed.id, name="Miau")
+    hasel = make_cat(owner_id=recipient.id, breed_id=breed.id, name="Haselnuss")
+    token = token_for(sender.id)
+    _send(client, token, recipient.id, "about miau", miau.id)
+    _send(client, token, recipient.id, "about hasel", hasel.id)
+    _send(client, token, recipient.id, "general")
+
+    inbox = client.get("/messages/", headers=_auth(token)).json()
+    assert {m["content"]: m["cat_name"] for m in inbox} == {
+        "about miau": "Miau", "about hasel": "Haselnuss", "general": None,
+    }
+
+
+def test_inbox_message_about_deleted_cat_still_loads(client: TestClient, make_owner, token_for, make_breed, make_cat, session):
+    sender, recipient = make_owner(), make_owner()
+    cat = make_cat(owner_id=recipient.id, breed_id=make_breed().id, name="Gone")
+    token = token_for(sender.id)
+    _send(client, token, recipient.id, "about a cat that left", cat.id)
+    session.delete(cat)
+    session.commit()
+
+    inbox = client.get("/messages/", headers=_auth(token)).json()
+    assert [m["content"] for m in inbox] == ["about a cat that left"]
+    assert inbox[0]["cat_name"] is None

@@ -13,5 +13,7 @@ class MessageRead(BaseModel):
     sender_id: int
     recipient_id: int
     cat_id: int | None = None
+    # Name of the cat the message is about (None if there is none or it was deleted).
+    cat_name: str | None = None
     content: str
     created_at: datetime
