@@ -46,6 +46,10 @@
               density="comfortable" hide-details style="max-width:130px" @update:model-value="applyFiltersSoon"></v-text-field>
             <v-text-field v-model.number="filters.max_age" label="Max age" type="number" min="0" variant="outlined"
               density="comfortable" hide-details style="max-width:130px" @update:model-value="applyFiltersSoon"></v-text-field>
+            <v-select v-model="filters.max_distance_km" label="Distance" :items="distanceOptions" item-title="title" item-value="value"
+              prepend-inner-icon="mdi-map-marker-radius-outline" variant="outlined" density="comfortable" clearable :hide-details="isLoggedIn"
+              :disabled="!isLoggedIn" :hint="isLoggedIn ? '' : 'Log in to filter by distance'" :persistent-hint="!isLoggedIn"
+              style="min-width:190px;max-width:220px" @update:model-value="applyFilters"></v-select>
             <v-switch v-if="isLoggedIn" v-model="filters.hide_mine" label="Hide my cats" color="primary"
               density="compact" hide-details @update:model-value="applyFilters"></v-switch>
             <v-spacer></v-spacer>
@@ -196,7 +200,8 @@
           cats: [],
           photos: {},
           colors: [],
-          filters: { city_id: null, breed_id: null, gender: null, color: null, min_age: null, max_age: null, hide_mine: false },
+          filters: { city_id: null, breed_id: null, gender: null, color: null, min_age: null, max_age: null, hide_mine: false, max_distance_km: null },
+          distanceOptions: [5, 10, 25, 50, 100, 250, 500].map(km => ({ title: `Within ${km} km`, value: km })),
           filterError: '',
           filterTimer: null,
           loadingFilters: true,
@@ -277,7 +282,7 @@
           this.filterTimer = setTimeout(() => this.fetchCats(), 400)
         },
         clearFilters() {
-          this.filters = { city_id: null, breed_id: null, gender: null, color: null, min_age: null, max_age: null, hide_mine: false }
+          this.filters = { city_id: null, breed_id: null, gender: null, color: null, min_age: null, max_age: null, hide_mine: false, max_distance_km: null }
           return this.fetchCats()
         },
         searchUrl() {
@@ -303,6 +308,8 @@
               localStorage.removeItem('cm_token')
               this.isLoggedIn = false
               this.myId = null
+              // A radius needs a login; without this the retry would 401 again.
+              this.filters.max_distance_km = null
               return this.fetchCats()
             }
             if (!res.ok) {

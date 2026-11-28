@@ -50,7 +50,10 @@ Ordered task list derived from the Week 1 worksheet. Each task is full-stack (AP
 
 - [x] **T4.2. Browse page improvements** — done 2026-11-28
   Browse got `GET /cats/search`: city, breed, gender, colour (dropdown from `GET /cats/colors`) and an age range all combine, plus a "Hide my cats" switch for logged-in owners. Each cat shows its city and an approximate distance ("about N km away") when the visitor is logged in; the server computes it and never returns coordinates, email or phone. Clicking a card opens a cat detail dialog (photos, details, owner name, city, distance, Like and Message). Order is newest cat first, and your own cats have no "Message owner" button.
-  *Still open for T5:* pick one of my cats and match against opposite-gender cats only, a distance radius filter and ordering by distance. The old `/cats/all`, `/cats/city/{id}` and `/cats/breed/{id}` endpoints are still there but Browse no longer uses them.
+  *Still open for T5:* pick one of my cats and match against opposite-gender cats only. The old `/cats/all`, `/cats/city/{id}` and `/cats/breed/{id}` endpoints are still there but Browse no longer uses them.
+
+- [x] **T4.3. Browse radius filter** — done 2026-11-28
+  A "Distance" dropdown on Browse (within 5, 10, 25, 50, 100, 250 or 500 km) limits the cats to that radius around the logged-in owner and orders them nearest first. `GET /cats/search?max_distance_km=` needs a login (401 otherwise) and a saved location (400 otherwise); cats whose owner has no location are left out. Logged-out visitors see the control disabled with "Log in to filter by distance". It combines with every other filter. Distances stay approximate and no coordinates are returned.
 
 - [ ] **T5. Match search (per cat, within a radius)**
   Owner picks one of their cats; results show only opposite-gender cats, never their own, within a chosen distance, with optional breed / colour / age-range filters combined together, ordered by distance. Replaces the separate city/breed filters on `browse.html`.
