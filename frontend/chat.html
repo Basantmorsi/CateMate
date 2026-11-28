@@ -89,17 +89,17 @@
           <v-divider></v-divider>
           <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mt-2">{{ error }}</v-alert>
           <!-- Which cat the next message is about; defaults to the cat of the conversation -->
-          <div v-if="threadCats.length" class="pt-3">
-            <v-menu>
+          <div v-if="replyCat" class="pt-3">
+            <!-- With only one cat in the conversation there is nothing to choose, so no menu. -->
+            <v-menu :disabled="threadCats.length < 2">
               <template v-slot:activator="{ props }">
                 <v-chip v-bind="props" size="small" variant="tonal" color="primary"
-                  :aria-label="replyCat ? `Replying about ${replyCat.name}. Change cat` : 'Replying about no specific cat. Change cat'">
-                  <v-avatar v-if="replyCat" start size="20" color="surface-variant">
+                  :aria-label="threadCats.length > 1 ? `Replying about ${replyCat.name}. Change cat` : `Replying about ${replyCat.name}`">
+                  <v-avatar start size="20" color="surface-variant">
                     <v-img :src="catPhoto(replyCat.id)" alt="" cover></v-img>
                   </v-avatar>
-                  <v-icon v-else start icon="mdi-cat"></v-icon>
-                  Replying about&nbsp;<strong>{{ replyCat ? replyCat.name : 'no specific cat' }}</strong>
-                  <v-icon end icon="mdi-chevron-down"></v-icon>
+                  Replying about&nbsp;<strong>{{ replyCat.name }}</strong>
+                  <v-icon v-if="threadCats.length > 1" end icon="mdi-chevron-down"></v-icon>
                 </v-chip>
               </template>
               <v-list density="compact">
@@ -112,13 +112,6 @@
                   <v-list-item-title>{{ c.name }}</v-list-item-title>
                   <template v-slot:append>
                     <v-icon v-if="c.id === replyCatId" icon="mdi-check" size="small"></v-icon>
-                  </template>
-                </v-list-item>
-                <v-list-item :active="replyCatId === null" @click="replyCatId = null">
-                  <template v-slot:prepend><v-icon icon="mdi-close-circle-outline" class="mr-2"></v-icon></template>
-                  <v-list-item-title>No specific cat</v-list-item-title>
-                  <template v-slot:append>
-                    <v-icon v-if="replyCatId === null" icon="mdi-check" size="small"></v-icon>
                   </template>
                 </v-list-item>
               </v-list>
@@ -173,7 +166,7 @@
           catName: params.get('catName') || '',
           messages: [],
           catPhotos: {},
-          // Cat the next message is about; null means no specific cat.
+          // Cat the next message is about. Every message from the page carries one.
           replyCatId: null,
           draft: '',
           loading: true,
