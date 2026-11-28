@@ -34,6 +34,9 @@
                   <v-list-item-subtitle>
                     <span v-if="conv.last.sender_id === me" class="text-medium-emphasis">You: </span>{{ conv.last.content }}
                   </v-list-item-subtitle>
+                  <v-list-item-subtitle v-if="conv.last.cat_name" class="text-caption">
+                    <v-icon icon="mdi-cat" size="x-small"></v-icon> About {{ conv.last.cat_name }}
+                  </v-list-item-subtitle>
                   <template v-slot:append>
                     <div class="text-caption text-medium-emphasis">{{ formatDate(conv.last.created_at) }}</div>
                   </template>
