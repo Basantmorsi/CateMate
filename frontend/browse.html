@@ -8,6 +8,8 @@
   <link href="https://cdn.jsdelivr.net/npm/@mdi/font/css/materialdesignicons.min.css" rel="stylesheet">
   <style>
     /* Your own cats: a primary-coloured border around the whole card, photo included. */
+    .cm-results { transition: opacity .15s; }
+    .cm-loading { opacity: .5; pointer-events: none; }
     .cm-mine { border: 2px solid rgb(var(--v-theme-primary)) !important; }
   </style>
 </head>
@@ -58,9 +60,15 @@
           <v-alert v-if="filterError" type="warning" variant="tonal" class="mb-4">{{ filterError }}</v-alert>
 
           <!-- Results -->
-          <v-progress-circular v-if="loadingCats" indeterminate color="primary" class="d-block mx-auto"></v-progress-circular>
+          <v-progress-circular v-if="firstLoad" indeterminate color="primary" class="d-block mx-auto"></v-progress-circular>
 
-          <v-row v-else-if="cats.length > 0">
+          <template v-else>
+          <!-- Later searches keep the old cards on screen, dimmed, under a thin progress bar. -->
+          <div style="height:3px" class="mb-3">
+            <v-progress-linear v-if="loadingCats" indeterminate color="primary" height="3"></v-progress-linear>
+          </div>
+          <div class="cm-results" :class="{ 'cm-loading': loadingCats }" :aria-busy="loadingCats">
+          <v-row v-if="cats.length > 0">
             <v-col v-for="cat in cats" :key="cat.id" cols="12" sm="6" md="4" class="d-flex">
               <v-card rounded="lg" elevation="2" hover class="d-flex flex-column flex-grow-1"
                 :class="{ 'cm-mine': isMine(cat) }" style="cursor:pointer" @click="openDetail(cat)">
@@ -114,11 +122,13 @@
           </v-row>
 
           <v-empty-state
-            v-else
+            v-else-if="!loadingCats"
             icon="mdi-cat"
             title="No cats found"
             :text="hasFilters ? 'No cats match the selected filters.' : 'No cats have been added yet.'"
           ></v-empty-state>
+          </div>
+          </template>
         </v-container>
       </v-main>
 
@@ -206,6 +216,8 @@
           filterTimer: null,
           loadingFilters: true,
           loadingCats: false,
+          firstLoad: true,
+          searchController: null,
           likedIds: new Set(),
           detailDialog: false,
           detailCat: null,
@@ -298,19 +310,24 @@
           return km < 1 ? 'less than 1 km away' : `about ${km} km away`
         },
         async fetchCats() {
+          // A newer search replaces the one still running, so an old, slow
+          // response can never overwrite a newer result.
+          if (this.searchController) this.searchController.abort()
+          const controller = new AbortController()
+          this.searchController = controller
           this.loadingCats = true
           this.filterError = ''
           try {
             // The token (if any) lets the server add the distance to each cat.
             const headers = this.isLoggedIn ? this.authHeader() : {}
-            const res = await fetch(this.searchUrl(), { headers })
+            const res = await fetch(this.searchUrl(), { headers, signal: controller.signal })
             if (res.status === 401) {
               localStorage.removeItem('cm_token')
               this.isLoggedIn = false
               this.myId = null
               // A radius needs a login; without this the retry would 401 again.
               this.filters.max_distance_km = null
-              return this.fetchCats()
+              return await this.fetchCats()
             }
             if (!res.ok) {
               const data = await res.json().catch(() => ({}))
@@ -318,25 +335,38 @@
               this.cats = []
               return
             }
-            this.cats = await res.json()
-            await this.fetchPhotos()
+            const cats = await res.json()
+            // Fetch the photos first, then swap cats and photos in together.
+            const newPhotos = await this.loadPhotos(cats, controller.signal)
+            this.photos = { ...this.photos, ...newPhotos }
+            this.cats = cats
+          } catch (e) {
+            if (e.name === 'AbortError') return
+            this.filterError = 'Could not load cats. Is the server running?'
           } finally {
-            this.loadingCats = false
+            // Only the newest search may end the loading state.
+            if (this.searchController === controller) {
+              this.searchController = null
+              this.loadingCats = false
+              this.firstLoad = false
+            }
           }
         },
-        async fetchPhotos() {
-          // Load each cat's photos in parallel; the images endpoint is public.
+        async loadPhotos(cats, signal) {
+          // Only cats we have no photos for yet; the images endpoint is public.
+          const missing = cats.filter(cat => !(cat.id in this.photos))
           const entries = await Promise.all(
-            this.cats.map(async (cat) => {
+            missing.map(async (cat) => {
               try {
-                const res = await fetch(`/cats/${cat.id}/images`)
-                return [cat.id, res.ok ? await res.json() : []]
+                const res = await fetch(`/cats/${cat.id}/images`, { signal })
+                return res.ok ? [cat.id, await res.json()] : null
               } catch (e) {
-                return [cat.id, []]
+                if (e.name === 'AbortError') throw e
+                return null  // not cached, so it is tried again next time
               }
             })
           )
-          this.photos = Object.fromEntries(entries)
+          return Object.fromEntries(entries.filter(Boolean))
         },
         hasPhotos(cat) {
           return !!(this.photos[cat.id] && this.photos[cat.id].length)
