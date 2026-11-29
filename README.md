@@ -197,6 +197,7 @@ The app creates tables with `SQLModel.metadata.create_all`, which does **not** a
 | POST | `/cats/`                 | Create a new cat profile  for the logged-in owner |
 | GET | `/cats/{cat_id}`         | Get a specific cat                                |
 | PATCH | `/cats/{cat_id}`         | Update a cat profile                              |
+| DELETE | `/cats/{cat_id}`        | Delete your cat with all its photos (Cloudinary and database) and likes; messages about it stay without the link |
 | GET | `/cats/city/{city_id}`   | Get cats in a specific city                       |
 | GET | `/cats/breed/{breed_id}` | Get cats with specific breed                      |
 

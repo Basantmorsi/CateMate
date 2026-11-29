@@ -51,7 +51,10 @@ Ordered task list derived from the Week 1 worksheet. Each task is full-stack (AP
   Owner can delete a cat (and its photos); anyone logged in can open a public cat detail page (photos, breed, age, colour, gender, notes, owner's public info and approximate distance). Decide whether cats need an "available for mating" flag so unavailable cats stay out of search.
   *Done when:* full create/edit/delete lifecycle works from `my-cats.html`, and a cat detail page exists and is linkable.
   *Depends on:* T2.
-  *Progress:* editing a cat is done (T4.1). Delete a cat (with its photos), the public cat detail page and the availability flag are still open.
+  *Progress:* editing a cat is done (T4.1) and deleting a cat is done (T4.4). The public cat detail page and the availability flag are still open.
+
+- [x] **T4.4. Delete a cat** — done 2026-11-29
+  `DELETE /cats/{cat_id}` (owner only): each photo is deleted from Cloudinary and then from the database (a failed Cloudinary delete returns 502 and keeps the cat, so a retry carries on); then likes are deleted, messages about the cat are kept but unlinked, and the cat is deleted in one transaction. Nothing keeps the old id, because SQLite can reuse it for the next cat. My Cats has Delete on each card and "Delete cat" in the cat's dialog, with a confirmation. Also: a Cloudinary delete only counts when Cloudinary confirms it, sending a message about a missing cat returns 404, and Chat no longer offers deleted cats. Tests in `tests/test_cat_delete.py`.
 
 - [x] **T4.1. Edit a cat** — done 2026-11-28
   Each cat card on `my-cats.html` has an Edit button, and the cat's detail dialog has one too. Both open a form (name, age, breed, gender, colour, notes) with Save/Cancel, using the existing `PATCH /cats/{id}`. The card updates right after saving. Frontend only.
