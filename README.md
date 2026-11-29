@@ -199,7 +199,8 @@ The app creates tables with `SQLModel.metadata.create_all`, which does **not** a
 |--------|----------|-------------|
 | POST | `/owners/register` | Register a new owner (password at least 8 characters) |
 | POST | `/owners/login` | Login and receive a JWT token |
-| GET | `/owners/` | Names of all owners (`id`, `name` only). Needs a login |
+| GET | `/owners/` | Names of all owners (`id`, `name`, `deleted`). Needs a login |
+| DELETE | `/owners/me` | Delete my account (body: `{"password": "..."}`). Deletes my cats with every photo (Cloudinary and database) and my likes, wipes my personal details and keeps an empty "Deleted account" placeholder so others keep their conversations |
 
 ### Cats
 | Method | Endpoint                 | Description                                       |

@@ -47,6 +47,9 @@ Ordered task list derived from the Week 1 worksheet. Each task is full-stack (AP
   Found while testing T3: every card on `my-cats.html` showed "View photos" even with no photos, and an uploaded photo never appeared on the card. Cards now show the first photo as a cover (default cat image when there is none) with a photo-count chip, "View photos" only appears when the cat has photos ("Add photos" otherwise), and the card updates right after an upload or delete. Frontend only, same pattern as `browse.html` and `liked.html`.
   *Related:* the photo and delete parts of T4 (delete a cat with its photos) are still open.
 
+- [x] **T3.2. Delete my account** — done 2026-11-29
+  Profile has a "Delete account" section; the owner confirms with their password. `DELETE /owners/me` deletes every cat with every photo (Cloudinary first, then the database; a Cloudinary failure returns 502 and keeps the account so a retry carries on) and the likes the owner gave. The owner row stays as an empty "Deleted account" placeholder: personal details wiped, email replaced so the address can register again, password unusable, `deleted_at` set. That keeps the id from being reused (an old token can never open a new account) and lets other owners keep their conversations; Chat shows "This account was deleted. You can't reply." and messaging it returns 410. Schema change `owner.deleted_at` (README "Schema changes"). Tests in `tests/test_account_delete.py`.
+
 - [ ] **T4. Complete the cat profile**
   Owner can delete a cat (and its photos); anyone logged in can open a public cat detail page (photos, breed, age, colour, gender, notes, owner's public info and approximate distance). Decide whether cats need an "available for mating" flag so unavailable cats stay out of search.
   *Done when:* full create/edit/delete lifecycle works from `my-cats.html`, and a cat detail page exists and is linkable.
