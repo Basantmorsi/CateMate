@@ -22,11 +22,16 @@
               <v-alert v-if="error" type="error" variant="tonal" class="mb-4">{{ error }}</v-alert>
               <v-alert v-if="success" type="success" variant="tonal" class="mb-4">{{ success }}</v-alert>
 
-              <v-text-field v-model="form.name" label="Full name" prepend-inner-icon="mdi-account-outline" variant="outlined" class="mb-3" maxlength="100"></v-text-field>
-              <v-text-field v-model="form.email" label="Email" type="email" prepend-inner-icon="mdi-email-outline" variant="outlined" class="mb-3"></v-text-field>
+              <v-text-field ref="name" v-model="form.name" label="Full name" prepend-inner-icon="mdi-account-outline" variant="outlined" class="mb-3" maxlength="100"
+                :error-messages="fieldErrors.name" @update:model-value="clearError('name')"></v-text-field>
+              <v-text-field ref="email" v-model="form.email" label="Email" type="email" prepend-inner-icon="mdi-email-outline" variant="outlined" class="mb-3"
+                :error-messages="fieldErrors.email" @update:model-value="clearError('email')"></v-text-field>
               <v-text-field
+                ref="password"
                 v-model="form.password"
                 label="Password"
+                :error-messages="fieldErrors.password"
+                @update:model-value="clearError('password')"
                 :type="showPassword ? 'text' : 'password'"
                 prepend-inner-icon="mdi-lock-outline"
                 hint="At least 8 characters"
@@ -47,13 +52,16 @@
                   ></v-select>
                 </v-col>
                 <v-col cols="6">
-                  <v-text-field v-model.number="form.age" label="Age" type="number" min="18" max="120" hint="18–120" variant="outlined"></v-text-field>
+                  <v-text-field ref="age" v-model.number="form.age" label="Age" type="number" min="18" max="120" hint="18–120" variant="outlined"
+                    :error-messages="fieldErrors.age" @update:model-value="clearError('age')"></v-text-field>
                 </v-col>
               </v-row>
 
               <v-select
+                ref="city_id"
                 v-model="form.city_id"
                 label="City"
+                :error-messages="fieldErrors.city_id"
                 :items="cities"
                 item-title="name"
                 item-value="id"
@@ -91,7 +99,7 @@
             </v-card-text>
 
             <v-card-actions class="px-6 pb-6 flex-column ga-2">
-              <v-btn color="primary" size="large" block :loading="loading" @click="register">
+              <v-btn color="primary" variant="flat" size="large" block :loading="loading" @click="register">
                 Register
               </v-btn>
               <p class="text-body-2 text-center mt-2">
@@ -111,6 +119,18 @@
   <script>
     const { createApp } = Vue
     const vuetify = cmVuetify()
+
+    // Plain wording shown under each field instead of the server's technical text.
+    // A field without an entry here shows the server's message.
+    const FIELD_MESSAGES = {
+      name: 'Enter your name (up to 100 characters)',
+      email: 'Enter a valid email address',
+      password: 'Use at least 8 characters',
+      age: 'Age must be 18–120',
+      city_id: 'A city must be selected',
+    }
+    // Fields in the order they appear, to focus the first one with an error.
+    const FIELD_ORDER = ['name', 'email', 'password', 'age', 'city_id']
 
     createApp({
       data() {
@@ -134,6 +154,7 @@
           loading: false,
           showPassword: false,
           error: '',
+          fieldErrors: {},
           success: '',
         }
       },
@@ -147,6 +168,7 @@
       },
       watch: {
         'form.city_id'() {
+          this.clearError('city_id')
           // A pin picked for another city no longer fits.
           this.clearPin()
           const c = this.selectedCity()
@@ -178,8 +200,32 @@
           this.form.longitude = null
           if (this.picker) this.picker.setPin(null, null)
         },
+        clearError(field) {
+          if (this.fieldErrors[field]) this.fieldErrors = { ...this.fieldErrors, [field]: '' }
+        },
+        showErrors(status, data) {
+          if (status === 409) {
+            this.fieldErrors = { email: 'An account with this email already exists' }
+          } else if (status === 404) {
+            this.fieldErrors = { city_id: FIELD_MESSAGES.city_id }
+          } else {
+            const { fields, general } = cmFieldErrors(data)
+            const fieldErrors = {}
+            const other = [...general]
+            for (const [field, msg] of Object.entries(fields)) {
+              // Errors for fields this page doesn't show (e.g. the map pin) go to the top.
+              if (FIELD_ORDER.includes(field)) fieldErrors[field] = FIELD_MESSAGES[field] || msg
+              else other.push(`${field}: ${msg}`)
+            }
+            this.fieldErrors = fieldErrors
+            this.error = other.join('; ') || (Object.keys(fieldErrors).length ? '' : 'Registration failed')
+          }
+          const first = FIELD_ORDER.find(f => this.fieldErrors[f])
+          if (first) this.$nextTick(() => this.$refs[first].focus())
+        },
         async register() {
           this.error = ''
+          this.fieldErrors = {}
           this.success = ''
           this.loading = true
           try {
@@ -188,9 +234,9 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(this.form),
             })
-            const data = await res.json()
+            const data = await res.json().catch(() => ({}))
             if (!res.ok) {
-              this.error = cmErrorText(data, 'Registration failed')
+              this.showErrors(res.status, data)
               return
             }
             this.success = 'Account created! Redirecting to login...'
