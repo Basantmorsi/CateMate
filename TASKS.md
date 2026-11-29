@@ -24,12 +24,12 @@ Ordered task list derived from the Week 1 worksheet. Each task is full-stack (AP
   *Done when:* no secrets in code, unauthenticated calls to protected data are rejected, invalid input returns clear 4xx errors, tests cover these cases.
   *Depends on:* T0.
   - [x] `SECRET_KEY` from the environment (app refuses to start without it), generated on Render; the old hardcoded key no longer works.
-  - [x] `.env` untracked, `.env.example` added. **Still to do by hand:** rotate the Cloudinary API secret (the old one is in git history).
+  - [x] `.env` untracked, `.env.example` added; Cloudinary API key rotated (the old one is in git history) and set locally and on Render.
   - [x] `GET /owners/` needs a login and returns only `id` and `name`; public `POST /countries/` and `POST /cities/` removed.
   - [x] Register requires a password of at least 8 characters, with a readable error on the page.
   - [x] Expired or invalid tokens: protected pages clear the token and go to login with "Your session expired"; Browse continues as a visitor.
-  - [ ] Email format check and lower-casing.
-  - [ ] Owner name/age limits on register, cat limits (F1), message length and empty content.
+  - [x] Email format check; emails stored in lower case and login ignores case (older mixed-case accounts still log in).
+  - [x] Limits on owner name/age/bio/phone, cat name/colour/age/notes (F1) and messages (1–2000 characters, no blank), with readable errors on Register, Login, Profile, My Cats and Chat. Rules listed in the README under "Input rules"; tests in `tests/test_owner_rules.py` and `tests/test_cat_and_message_rules.py`.
   - [ ] Login rate limiting and token lifetime; public seed endpoints (`POST /seed/cat` adds duplicates on every call).
 
 - [ ] **T2. Hide owner contact information**
@@ -108,7 +108,7 @@ Ordered task list derived from the Week 1 worksheet. Each task is full-stack (AP
 
 ## Follow-ups found while building (small, can be done any time)
 
-- [ ] **F1. Validate cat input in the API**
+- [x] **F1. Validate cat input in the API** — done 2026-11-29 as part of T1
   `POST` and `PATCH /cats` accept an empty name or colour and a negative age (demo cat "Miau" has age -2). Add limits (non-empty name and colour, age 0–40, notes length) in `CatCreate` / `CatUpdate` and tests. Overlaps T1's input validation; do it there if T1 comes first.
 
 - [ ] **F2. Retire the old cat list endpoints**
