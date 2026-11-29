@@ -44,7 +44,7 @@ CateMate offers a more reliable alternative to social media groups and informal 
 - **Image storage** — Cloudinary
 - **Password hashing** — bcrypt
 - **Package manager** — uv
-- **Testing** — pytest
+- **Testing** — pytest, plus Node's built-in test runner for `frontend/shared.js`
 
 ---
 
@@ -239,6 +239,9 @@ Invalid input gets a `422` that names the field. Text is trimmed first, so a val
 
 ```bash
 uv run pytest -v
+
+# frontend helpers in shared.js (Node 18+, no npm packages needed)
+node --test tests/js/*.test.mjs
 ```
 
 Tests use an in-memory SQLite database — your real database is never touched.

@@ -19,6 +19,9 @@ uv run pytest tests/test_cats.py -v
 
 # Run a single test by name
 uv run pytest tests/test_cats.py::test_create_cat -v
+
+# Run the frontend tests (frontend/shared.js; Node's built-in runner, no npm packages)
+node --test tests/js/*.test.mjs
 ```
 
 The API is available at `http://127.0.0.1:8000` and interactive docs at `http://127.0.0.1:8000/docs`.
