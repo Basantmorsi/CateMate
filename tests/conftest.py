@@ -1,4 +1,9 @@
+import os
 import pytest
+
+# Tests never use the real key; set before the app (and utils/auth.py) is imported.
+os.environ.setdefault("SECRET_KEY", "test-secret-not-for-production")
+
 from fastapi.testclient import TestClient
 from sqlmodel import SQLModel, Session, create_engine
 from sqlmodel.pool import StaticPool

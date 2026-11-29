@@ -1,3 +1,4 @@
+import os
 from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 from datetime import datetime, timedelta, timezone
@@ -6,8 +7,20 @@ from typing import Annotated
 from CateMate.db import SessionDep
 from CateMate.models.owner import Owner
 
-# in production will be stored as environment variable
-SECRET_KEY = "fb23225bb900edecf273ac7db21b6b62504aacc5431429f12db44d70c551cb01"
+def load_secret_key() -> str:
+    """The JWT signing key comes from the environment (.env locally, a Render
+    variable in production). There is deliberately no default: a missing key
+    must stop the app, not silently sign tokens with a well-known value."""
+    key = os.environ.get("SECRET_KEY")
+    if not key:
+        raise RuntimeError(
+            "SECRET_KEY is not set. Add it to .env (see .env.example), "
+            "e.g. SECRET_KEY=$(openssl rand -hex 32)."
+        )
+    return key
+
+
+SECRET_KEY = load_secret_key()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="owners/login")

@@ -17,3 +17,6 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      # Random value created by Render on the first deploy; signs the login tokens.
+      - key: SECRET_KEY
+        generateValue: true

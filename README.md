@@ -127,6 +127,8 @@ CLOUDINARY_API_SECRET=your_api_secret
 SECRET_KEY=your_jwt_secret_key
 ```
 
+Copy `.env.example` to `.env` and fill it in. `SECRET_KEY` is required (the app will not start without it); generate one with `openssl rand -hex 32`. `.env` is not tracked by git.
+
 ### Run the app
 
 ```bash
