@@ -179,6 +179,17 @@ The app creates tables with `SQLModel.metadata.create_all`, which does **not** a
    ```
 5. Verify `PRAGMA table_info(city);` shows both columns and `SELECT COUNT(*) FROM owner WHERE latitude IS NULL;` returns 0.
 
+**2026-11-29 — `owner.deleted_at`** (set when an owner deletes their account; the row stays as an empty "Deleted account" placeholder)
+
+1. Stop the server, or expect owner queries to fail until step 4 is done (`--reload` picks up the model change at once).
+2. Back up `catemate.db` to a location outside the repo.
+3. Check `PRAGMA table_info(owner);` — skip step 4 if `deleted_at` is already there.
+4. Run (existing owners get no value, meaning "not deleted"):
+   ```sql
+   ALTER TABLE owner ADD COLUMN deleted_at DATETIME;
+   ```
+5. Verify `PRAGMA table_info(owner);` shows `deleted_at` and the owner count is unchanged.
+
 ---
 
 ## API overview

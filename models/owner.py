@@ -1,3 +1,4 @@
+from datetime import datetime
 from sqlmodel import Field, SQLModel
 from typing import Optional
 from enum import Enum
@@ -30,3 +31,7 @@ class Owner(SQLModel, table = True):
     phone_number: str | None = None
     bio: str | None = None
     allow_message_from: Optional[AllowedGender] = Field(default=AllowedGender.A)
+    # Set when the owner deleted their account. The row then stays as an empty
+    # "Deleted account" placeholder (no personal data) so its id is never reused
+    # and other owners keep their conversations.
+    deleted_at: datetime | None = None
