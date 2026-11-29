@@ -11,3 +11,5 @@ wheels/
 .env
 
 .DS_Store
+# Browser-testing tool output (console logs, screenshots)
+.playwright-mcp/
