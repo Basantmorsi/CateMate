@@ -29,6 +29,8 @@
                 label="Password"
                 :type="showPassword ? 'text' : 'password'"
                 prepend-inner-icon="mdi-lock-outline"
+                hint="At least 8 characters"
+                persistent-hint
                 :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
                 @click:append-inner="showPassword = !showPassword"
                 variant="outlined"
@@ -152,6 +154,14 @@
         },
       },
       methods: {
+        errorText(data) {
+          // 409/404 send a string; 422 sends a list of {loc, msg}.
+          if (typeof data.detail === 'string') return data.detail
+          if (Array.isArray(data.detail)) {
+            return data.detail.map(d => `${(d.loc || []).slice(1).join('.')}: ${d.msg}`).join('; ')
+          }
+          return ''
+        },
         selectedCity() {
           return this.cities.find(c => c.id === this.form.city_id)
         },
@@ -188,7 +198,7 @@
             })
             const data = await res.json()
             if (!res.ok) {
-              this.error = data.detail || 'Registration failed'
+              this.error = this.errorText(data) || 'Registration failed'
               return
             }
             this.success = 'Account created! Redirecting to login...'

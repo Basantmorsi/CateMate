@@ -97,9 +97,6 @@
         this.loading = false
       },
       methods: {
-        authHeader() {
-          return { Authorization: `Bearer ${localStorage.getItem('cm_token')}` }
-        },
         decodeOwnerId(token) {
           try {
             const payload = JSON.parse(atob(token.split('.')[1]))
@@ -117,12 +114,11 @@
           return isNaN(d) ? '' : d.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
         },
         async fetchMessages() {
-          const res = await fetch('/messages/', { headers: this.authHeader() })
-          if (res.status === 401) { window.location.href = '/login.html'; return }
+          const res = await cmFetch('/messages/')
           this.messages = await res.json()
         },
         async fetchOwners() {
-          const res = await fetch('/owners/')
+          const res = await cmFetch('/owners/')
           if (!res.ok) return
           const owners = await res.json()
           this.owners = Object.fromEntries(owners.map(o => [o.id, o.name]))

@@ -139,3 +139,20 @@ function cmLocationPicker(elementId, options) {
     destroy() { map.remove() },
   }
 }
+
+
+// fetch() for pages that need a login: adds the token, and when the server says
+// 401 (expired or invalid) it drops the stale token and sends the visitor to
+// login with a message. The returned promise then never settles, so the calling
+// code does not carry on with a response it cannot use. Other statuses are
+// returned untouched, so each page keeps its own error messages.
+async function cmFetch(url, options = {}) {
+  const headers = { ...(options.headers || {}), Authorization: `Bearer ${localStorage.getItem('cm_token')}` }
+  const res = await fetch(url, { ...options, headers })
+  if (res.status === 401) {
+    localStorage.removeItem('cm_token')
+    window.location.href = '/login.html?expired=1'
+    return new Promise(() => {})
+  }
+  return res
+}

@@ -258,6 +258,13 @@
         },
         async fetchLiked() {
           const res = await fetch('/likes/', { headers: this.authHeader() })
+          if (res.status === 401) {
+            // Expired or invalid token: drop it and reload once as a visitor,
+            // so the navigation bar also shows Login instead of the member links.
+            localStorage.removeItem('cm_token')
+            window.location.reload()
+            return
+          }
           if (!res.ok) return
           const cats = await res.json()
           this.likedIds = new Set(cats.map(c => c.id))
@@ -265,10 +272,8 @@
         async toggleLike(cat) {
           if (!this.isLoggedIn) { window.location.href = '/login.html'; return }
           const liked = this.likedIds.has(cat.id)
-          const res = await fetch(`/likes/${cat.id}`, {
-            method: liked ? 'DELETE' : 'POST',
-            headers: this.authHeader(),
-          })
+          // An expired session sends the visitor to login (cmFetch).
+          const res = await cmFetch(`/likes/${cat.id}`, { method: liked ? 'DELETE' : 'POST' })
           if (!res.ok) { this.notify('Could not update like', 'error'); return }
           // Reassign the Set so Vue picks up the reactivity change
           const next = new Set(this.likedIds)

@@ -213,9 +213,6 @@
         this.loadCatPhotos()
       },
       methods: {
-        authHeader() {
-          return { Authorization: `Bearer ${localStorage.getItem('cm_token')}` }
-        },
         decodeOwnerId(token) {
           try {
             const payload = JSON.parse(atob(token.split('.')[1]))
@@ -236,8 +233,7 @@
           })
         },
         async fetchMessages() {
-          const res = await fetch('/messages/', { headers: this.authHeader() })
-          if (res.status === 401) { window.location.href = '/login.html'; return }
+          const res = await cmFetch('/messages/')
           this.messages = await res.json()
         },
         catPhoto(catId) {
@@ -260,7 +256,7 @@
           this.catPhotos = { ...this.catPhotos, ...Object.fromEntries(entries) }
         },
         async fetchOwner() {
-          const res = await fetch('/owners/')
+          const res = await cmFetch('/owners/')
           if (!res.ok) return
           const owners = await res.json()
           const owner = owners.find(o => o.id === this.otherId)
@@ -272,9 +268,9 @@
           this.error = ''
           this.sending = true
           try {
-            const res = await fetch('/messages/', {
+            const res = await cmFetch('/messages/', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', ...this.authHeader() },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 recipient_id: this.otherId,
                 cat_id: this.replyCatId,

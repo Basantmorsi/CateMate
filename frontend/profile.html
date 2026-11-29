@@ -177,22 +177,14 @@
         this.showViewMap()
       },
       methods: {
-        authHeader() {
-          return { Authorization: `Bearer ${localStorage.getItem('cm_token')}` }
-        },
         async fetchProfile() {
           try {
-            const res = await fetch('/owners/me', { headers: this.authHeader() })
-            if (res.status === 401) { window.location.href = '/login.html'; return }
+            const res = await cmFetch('/owners/me')
             if (!res.ok) { this.error = 'Could not load your profile.'; return }
             this.owner = await res.json()
           } catch (e) {
             this.error = 'Network error. Is the server running?'
           }
-        },
-        logoutAndRedirect() {
-          localStorage.removeItem('cm_token')
-          window.location.href = '/login.html'
         },
         currentCity() {
           return this.cities.find(c => c.id === this.form.city_id)
@@ -251,12 +243,11 @@
               allow_message_from: f.allow_message_from,
               latitude: f.latitude, longitude: f.longitude,
             }
-            const res = await fetch('/owners/me', {
+            const res = await cmFetch('/owners/me', {
               method: 'PATCH',
-              headers: { ...this.authHeader(), 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(body),
             })
-            if (res.status === 401) { this.logoutAndRedirect(); return }
             const data = await res.json()
             if (!res.ok) { this.saveError = this.errorText(data); return }
             this.owner = data
@@ -286,12 +277,11 @@
           this.pwSuccess = ''
           this.pwSaving = true
           try {
-            const res = await fetch('/owners/me/password', {
+            const res = await cmFetch('/owners/me/password', {
               method: 'POST',
-              headers: { ...this.authHeader(), 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ current_password: this.pw.current, new_password: this.pw.next }),
             })
-            if (res.status === 401) { this.logoutAndRedirect(); return }
             if (res.status === 204) {
               this.pwSuccess = 'Password changed.'
               this.pw = { current: '', next: '' }

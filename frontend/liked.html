@@ -132,12 +132,8 @@
         this.loading = false
       },
       methods: {
-        authHeader() {
-          return { Authorization: `Bearer ${localStorage.getItem('cm_token')}` }
-        },
         async fetchLiked() {
-          const res = await fetch('/likes/', { headers: this.authHeader() })
-          if (res.status === 401) { window.location.href = '/login.html'; return }
+          const res = await cmFetch('/likes/')
           this.cats = await res.json()
           await this.fetchPhotos()
         },
@@ -176,7 +172,7 @@
           window.location.href = `/chat.html?${params}`
         },
         async unlike(cat) {
-          const res = await fetch(`/likes/${cat.id}`, { method: 'DELETE', headers: this.authHeader() })
+          const res = await cmFetch(`/likes/${cat.id}`, { method: 'DELETE' })
           if (!res.ok && res.status !== 204) {
             this.snackbar = { show: true, text: 'Could not remove', color: 'error' }
             return

@@ -223,12 +223,8 @@
         this.fetchPhotos()
       },
       methods: {
-        authHeader() {
-          return { Authorization: `Bearer ${localStorage.getItem('cm_token')}` }
-        },
         async fetchCats() {
-          const res = await fetch('/cats/', { headers: this.authHeader() })
-          if (res.status === 401) { window.location.href = '/login.html'; return }
+          const res = await cmFetch('/cats/')
           this.cats = await res.json()
         },
         async fetchPhotos() {
@@ -264,9 +260,9 @@
           this.formError = ''
           this.saving = true
           try {
-            const res = await fetch('/cats/', {
+            const res = await cmFetch('/cats/', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', ...this.authHeader() },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(this.newCat),
             })
             const data = await res.json()
@@ -322,12 +318,11 @@
           this.editError = ''
           this.savingEdit = true
           try {
-            const res = await fetch(`/cats/${original.id}`, {
+            const res = await cmFetch(`/cats/${original.id}`, {
               method: 'PATCH',
-              headers: { 'Content-Type': 'application/json', ...this.authHeader() },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(changes),
             })
-            if (res.status === 401) { window.location.href = '/login.html'; return }
             const data = await res.json()
             if (!res.ok) { this.editError = typeof data.detail === 'string' ? data.detail : 'Failed to save changes'; return }
             this.cats = this.cats.map(c => (c.id === data.id ? data : c))
@@ -342,8 +337,7 @@
         async fetchCatPhotos(catId) {
           this.loadingPhotos = true
           try {
-            const res = await fetch(`/cats/${catId}/images`, { headers: this.authHeader() })
-            if (res.status === 401) { window.location.href = '/login.html'; return }
+            const res = await cmFetch(`/cats/${catId}/images`)
             this.photos = { ...this.photos, [catId]: await res.json() }
             this.dialogPhotos = this.photos[catId]
           } catch (e) {
@@ -362,9 +356,8 @@
             const fd = new FormData()
             fd.append('image', file)
             // Do not set Content-Type — the browser adds the multipart boundary
-            const res = await fetch(`/cats/${this.selectedCat.id}/images`, {
+            const res = await cmFetch(`/cats/${this.selectedCat.id}/images`, {
               method: 'POST',
-              headers: this.authHeader(),
               body: fd,
             })
             if (!res.ok) {
@@ -383,9 +376,8 @@
         async deletePhoto(photoId) {
           this.photoError = ''
           try {
-            const res = await fetch(`/cats/${this.selectedCat.id}/images/${photoId}`, {
+            const res = await cmFetch(`/cats/${this.selectedCat.id}/images/${photoId}`, {
               method: 'DELETE',
-              headers: this.authHeader(),
             })
             if (!res.ok && res.status !== 204) { this.photoError = 'Failed to delete photo'; return }
             await this.fetchCatPhotos(this.selectedCat.id)
