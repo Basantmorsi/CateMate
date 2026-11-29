@@ -65,3 +65,54 @@ for (const [label, token] of [
     assert.equal(context.cmValidToken(), null)
   })
 }
+
+// --- cmFieldErrors: server errors grouped by form field ---
+
+test('422 with several fields: one message per field, keyed by field name', () => {
+  const { context } = loadShared()
+  const result = context.cmFieldErrors({
+    detail: [
+      { loc: ['body', 'name'], msg: 'String should have at least 1 character' },
+      { loc: ['body', 'city_id'], msg: 'Input should be a valid integer' },
+      { loc: ['body', 'name'], msg: 'a second problem with the name' },
+    ],
+  })
+  assert.deepEqual({ ...result.fields }, {
+    name: 'String should have at least 1 character',
+    city_id: 'Input should be a valid integer',
+  })
+  assert.deepEqual([...result.general], [])
+})
+
+test('"Value error, " prefix is removed from custom messages', () => {
+  const { context } = loadShared()
+  const result = context.cmFieldErrors({
+    detail: [{ loc: ['body', 'phone_number'], msg: 'Value error, may only contain digits' }],
+  })
+  assert.equal(result.fields.phone_number, 'may only contain digits')
+})
+
+test('error not tied to one field goes to general', () => {
+  const { context } = loadShared()
+  const result = context.cmFieldErrors({
+    detail: [{ loc: ['body'], msg: 'Value error, latitude and longitude must be sent together' }],
+  })
+  assert.deepEqual({ ...result.fields }, {})
+  assert.deepEqual([...result.general], ['latitude and longitude must be sent together'])
+})
+
+test('plain string error (e.g. 409) goes to general', () => {
+  const { context } = loadShared()
+  const result = context.cmFieldErrors({ detail: 'Email already exists' })
+  assert.deepEqual({ ...result.fields }, {})
+  assert.deepEqual([...result.general], ['Email already exists'])
+})
+
+test('empty or missing body: nothing to show', () => {
+  const { context } = loadShared()
+  for (const data of [{}, null, undefined, { detail: [] }]) {
+    const result = context.cmFieldErrors(data)
+    assert.deepEqual({ ...result.fields }, {})
+    assert.deepEqual([...result.general], [])
+  }
+})

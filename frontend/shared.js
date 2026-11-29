@@ -190,3 +190,24 @@ function cmErrorText(data, fallback = 'Something went wrong.') {
   }
   return fallback
 }
+
+
+// Server errors grouped by form field, so a page can show each one under its
+// field: { fields: { name: '...', city_id: '...' }, general: ['...'] }.
+// Only the first problem per field is kept. Errors that are not about one
+// field (and plain-string errors such as 409) go to `general`.
+function cmFieldErrors(data) {
+  const fields = {}
+  const general = []
+  const detail = data && data.detail
+  if (typeof detail === 'string') general.push(detail)
+  if (Array.isArray(detail)) {
+    for (const d of detail) {
+      const field = (d.loc || [])[1]  // loc is ["body", field, ...]
+      const msg = String(d.msg || '').replace(/^Value error, /, '')
+      if (!field) general.push(msg)
+      else if (!(field in fields)) fields[field] = msg
+    }
+  }
+  return { fields, general }
+}
