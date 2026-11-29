@@ -1,4 +1,5 @@
-import cloudinary.uploader
+import logging
+import cloudinary.exceptions
 from fastapi import APIRouter, HTTPException, Query, status, UploadFile
 from fastapi.params import File
 from fastapi.responses import RedirectResponse
@@ -13,9 +14,13 @@ from CateMate.schemas.catphoto import CatPhotoRead
 from CateMate.utils.auth import CurrentOwnerId, OptionalOwner
 from CateMate.utils.distance import distance_km
 from CateMate.db import SessionDep
-from CateMate.utils.cloudinary import upload_image
+from CateMate.utils.cloudinary import delete_image, upload_image
 
 router = APIRouter(prefix="/cats", tags=["Cats"])
+logger = logging.getLogger(__name__)
+
+# The Cloudinary free plan's limit for one image.
+MAX_PHOTO_BYTES = 10 * 1024 * 1024
 
 # Browse order: newest cat first. Cat.id breaks ties, because migrated and
 # seeded cats share one created_at.
@@ -177,7 +182,22 @@ def create_cate(session: SessionDep, cat_data:CatCreate, owner_id: CurrentOwnerI
 @router.post("/{cat_id}/images", status_code=status.HTTP_201_CREATED)
 def upload_cat_image(cat_id:int, session: SessionDep, owner_id: CurrentOwnerId, image: UploadFile = File(...)):
     cat = check_cat_and_owner(cat_id, owner_id, session)
-    result = upload_image(image.file, folder=f"catemate/cats/{cat_id}")
+    # Checked here so obviously wrong files never reach Cloudinary.
+    if not (image.content_type or "").startswith("image/"):
+        raise HTTPException(status_code=400, detail="Only image files can be uploaded.")
+    if image.size is not None and image.size > MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=413, detail="Photo is too large (max 10 MB).")
+
+    # The real Cloudinary error is logged for us; the user only gets a short message.
+    try:
+        result = upload_image(image.file, folder=f"catemate/cats/{cat_id}")
+    except cloudinary.exceptions.BadRequest:
+        logger.exception("Cloudinary rejected the photo for cat %s", cat_id)
+        raise HTTPException(status_code=400, detail="This file isn't a supported image.")
+    except cloudinary.exceptions.Error:
+        logger.exception("Cloudinary upload failed for cat %s", cat_id)
+        raise HTTPException(status_code=502, detail="Couldn't save the photo right now. Please try again later.")
+
     cat_photo = CatPhoto(
         cat_id=cat_id,
         file_path=result["secure_url"],
@@ -190,6 +210,11 @@ def upload_cat_image(cat_id:int, session: SessionDep, owner_id: CurrentOwnerId, 
         session.refresh(cat_photo)
     except Exception:
         session.rollback()
+        logger.exception("Saving the photo row failed for cat %s; removing the uploaded file", cat_id)
+        try:
+            delete_image(result["public_id"])
+        except cloudinary.exceptions.Error:
+            logger.exception("Could not remove orphaned Cloudinary file %s", result["public_id"])
         raise HTTPException(status_code=500, detail="Failed to save image")
 
     return cat_photo
@@ -215,8 +240,14 @@ def delete_cat_image(cat_id:int, image_id:int, session:SessionDep, owner_id: Cur
     image = session.exec(select(CatPhoto).where(CatPhoto.cat_id == cat_id).where(CatPhoto.id == image_id)).first()
     if not image:
         raise HTTPException(status_code=404, detail="Photo not found")
+    # Cloudinary first: if it fails the photo stays on the cat so the owner can retry,
+    # and no file is left behind in Cloudinary without a row pointing to it.
     try:
-        cloudinary.uploader.destroy(image.public_id)
+        delete_image(image.public_id)
+    except cloudinary.exceptions.Error:
+        logger.exception("Cloudinary delete failed for photo %s of cat %s", image_id, cat_id)
+        raise HTTPException(status_code=502, detail="Couldn't delete the photo right now. Please try again later.")
+    try:
         session.delete(image)
         session.commit()
     except Exception:
