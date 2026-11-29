@@ -1,10 +1,12 @@
 from datetime import datetime
-from pydantic import BaseModel
+from typing import Annotated
+from pydantic import BaseModel, StringConstraints
 
 
 class MessageCreate(BaseModel):
     recipient_id: int
-    content: str
+    # Trimmed first, so a message of only spaces or new lines is refused.
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     cat_id: int | None = None
 
 

@@ -215,6 +215,24 @@ The app creates tables with `SQLModel.metadata.create_all`, which does **not** a
 |--------|----------|-------------|
 | GET | `/breeds/` | Get all available breeds |
 
+### Input rules
+Invalid input gets a `422` that names the field. Text is trimmed first, so a value of only spaces counts as empty.
+
+| Field | Rule |
+|-------|------|
+| Owner email | Valid email address, stored in lower case. Login ignores upper/lower case |
+| Owner password | At least 8 characters (register and change password) |
+| Owner name | 1–100 characters |
+| Owner age | 18–120, or empty |
+| Owner bio | Up to 500 characters |
+| Owner phone | Up to 30 characters: digits, spaces, `+`, `-`, `(` and `)` |
+| Cat name | 1–50 characters |
+| Cat colour | 1–30 characters |
+| Cat age | 0–40 |
+| Cat notes | Up to 500 characters |
+| Message | 1–2000 characters |
+| Cat photo | An image file, at most 10 MB |
+
 ---
 
 ## Running tests

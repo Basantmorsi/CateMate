@@ -1,18 +1,25 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 from enum import Enum
-from typing import Optional
+from typing import Annotated, Optional
 
 class CatGender(str, Enum):
     MALE = "MALE"
     FEMALE = "FEMALE"
 
+# Text is trimmed first, so a value of only spaces counts as empty.
+CatName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+CatColor = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+CatAge = Annotated[int, Field(ge=0, le=40)]
+CatNotes = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+
+
 class CatCreate(BaseModel):
-    name: str
-    age: int
+    name: CatName
+    age: CatAge
     breed_id: int
     gender: CatGender
-    color: str
-    notes: str | None = None
+    color: CatColor
+    notes: CatNotes | None = None
 
 class CatRead(BaseModel):
     id: int
@@ -38,9 +45,18 @@ class CatBrowseRead(CatRead):
 
 
 class CatUpdate(BaseModel):
-    name: str | None = None
-    age: int | None = None
+    """Every field is optional; only the fields that are sent are changed."""
+    name: CatName | None = None
+    age: CatAge | None = None
     breed_id: int | None = None
     gender: CatGender | None = None
-    color: str | None = None
-    notes: str | None = None
+    color: CatColor | None = None
+    notes: CatNotes | None = None
+
+    @model_validator(mode="after")
+    def required_fields_not_cleared(self):
+        # Only notes may be cleared; the other fields are required on a cat.
+        for field in ("name", "age", "breed_id", "gender", "color"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
