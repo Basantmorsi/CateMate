@@ -19,10 +19,18 @@ Ordered task list derived from the Week 1 worksheet. Each task is full-stack (AP
 
 ## Phase 1 — MVP (profile → search → chat, safely)
 
-- [ ] **T1. Security hardening**
+- [ ] **T1. Security hardening** — partly done 2026-11-29
   Load `SECRET_KEY` from `.env`; require authentication on every endpoint that exposes user data or acts on behalf of a user; validate inputs (email format, password rules, sensible age ranges, message length/empty content); frontend handles expired/invalid tokens by sending the user to login.
   *Done when:* no secrets in code, unauthenticated calls to protected data are rejected, invalid input returns clear 4xx errors, tests cover these cases.
   *Depends on:* T0.
+  - [x] `SECRET_KEY` from the environment (app refuses to start without it), generated on Render; the old hardcoded key no longer works.
+  - [x] `.env` untracked, `.env.example` added. **Still to do by hand:** rotate the Cloudinary API secret (the old one is in git history).
+  - [x] `GET /owners/` needs a login and returns only `id` and `name`; public `POST /countries/` and `POST /cities/` removed.
+  - [x] Register requires a password of at least 8 characters, with a readable error on the page.
+  - [x] Expired or invalid tokens: protected pages clear the token and go to login with "Your session expired"; Browse continues as a visitor.
+  - [ ] Email format check and lower-casing.
+  - [ ] Owner name/age limits on register, cat limits (F1), message length and empty content.
+  - [ ] Login rate limiting and token lifetime; public seed endpoints (`POST /seed/cat` adds duplicates on every call).
 
 - [ ] **T2. Hide owner contact information**
   Separate what the public sees about an owner (name, city, bio…) from private data (email, phone, exact coordinates). Owners can opt in to sharing phone/email. Pages that list owners (messages, chat) use only the public view.
