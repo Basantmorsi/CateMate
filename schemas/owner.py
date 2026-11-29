@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field, field_validator, model_validator
-from typing import Optional
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstraints, field_validator, model_validator
+from typing import Annotated, Optional
 from enum import Enum
+import re
 
 
 
@@ -15,6 +16,22 @@ class AllowedGender(str, Enum):
     A = "Everyone"
     B = "Same_Gender"
 
+
+
+_PHONE_CHARACTERS = re.compile(r"[0-9 +()\-]*")
+
+
+def _check_phone(value: str) -> str:
+    if not _PHONE_CHARACTERS.fullmatch(value):
+        raise ValueError("may only contain digits, spaces, +, -, ( and )")
+    return value
+
+
+# Text is trimmed first, so a value of only spaces counts as empty.
+OwnerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+OwnerAge = Annotated[int, Field(ge=18, le=120)]
+Bio = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30), AfterValidator(_check_phone)]
 
 
 def _round_coordinate(value: float | None) -> float | None:
@@ -33,15 +50,26 @@ class _LocationMixin(BaseModel):
 
 
 class OwnerCreate(_LocationMixin):
-    name: str
+    name: OwnerName
     gender: Optional[GenderType]  = GenderType.E
-    age: int | None = None
+    age: OwnerAge | None = None
     city_id: int
-    email: str
+    email: EmailStr
     password: str = Field(min_length=8)
-    phone_number: str | None = None
-    bio: str | None = None
+    phone_number: Phone | None = None
+    bio: Bio | None = None
     allow_message_from: Optional[AllowedGender] = AllowedGender.A
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def trim_email(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email")
+    @classmethod
+    def lower_case_email(cls, value: str) -> str:
+        # Stored in lower case so the same address can't be registered twice.
+        return value.lower()
 
     @model_validator(mode="after")
     def coordinates_come_together(self):
@@ -52,12 +80,12 @@ class OwnerCreate(_LocationMixin):
 
 class OwnerUpdate(_LocationMixin):
     """Every field is optional; only the fields that are sent are changed."""
-    name: str | None = Field(default=None, min_length=1, max_length=100)
+    name: OwnerName | None = None
     gender: Optional[GenderType] = None
-    age: int | None = Field(default=None, ge=18, le=120)
+    age: OwnerAge | None = None
     city_id: int | None = None
-    phone_number: str | None = None
-    bio: str | None = None
+    phone_number: Phone | None = None
+    bio: Bio | None = None
     allow_message_from: Optional[AllowedGender] = None
 
     @model_validator(mode="after")

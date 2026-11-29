@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
 from fastapi.params import Depends
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlmodel import select
+from sqlmodel import func, select
 from CateMate.models.owner import Owner
 from CateMate.models.city import City
 from CateMate.schemas.owner import OwnerCreate, OwnerRead, OwnerUpdate, OwnerPublic, PasswordChange, LoginRequest
@@ -13,6 +13,12 @@ from CateMate.db import SessionDep
 router = APIRouter(prefix="/owners", tags=["Owners"])
 
 
+def _find_by_email(session: SessionDep, email: str) -> Owner | None:
+    # Case-insensitive: new emails are stored in lower case, but older accounts
+    # may still have capitals in the database.
+    return session.exec(select(Owner).where(func.lower(Owner.email) == email.strip().lower())).first()
+
+
 def _get_city_or_404(session: SessionDep, city_id: int) -> City:
     city = session.get(City, city_id)
     if not city:
@@ -22,8 +28,7 @@ def _get_city_or_404(session: SessionDep, city_id: int) -> City:
 
 @router.post("/register", response_model=OwnerRead, status_code=status.HTTP_201_CREATED)
 def create_owner(session:SessionDep, data:OwnerCreate):
-    existing_email = session.exec(select(Owner).where(Owner.email == data.email)).first()
-    if existing_email:
+    if _find_by_email(session, data.email):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already exists")
     city = _get_city_or_404(session, data.city_id)
     hashed_password = hash_password(data.password)
@@ -52,7 +57,7 @@ def create_owner(session:SessionDep, data:OwnerCreate):
 @router.post("/login")
 def login( session: SessionDep, user_data: OAuth2PasswordRequestForm = Depends()):
 
-    user = session.exec(select(Owner).where(Owner.email == user_data.username)).first()
+    user = _find_by_email(session, user_data.username)
 
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")

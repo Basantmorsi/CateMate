@@ -16,7 +16,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"PostmanUser\",\n  \"gender\": \"prefer_not_to_say\",\n  \"age\": 30,\n  \"city_id\": 1,\n  \"email\": \"PostmanUser@gmail.com\",\n  \"password\": \"password123\",\n  \"phone_number\": \"string\",\n  \"bio\": \"string\",\n  \"allow_message_from\": \"Everyone\"\n}",
+              "raw": "{\n  \"name\": \"PostmanUser\",\n  \"gender\": \"prefer_not_to_say\",\n  \"age\": 30,\n  \"city_id\": 1,\n  \"email\": \"PostmanUser@gmail.com\",\n  \"password\": \"password123\",\n  \"phone_number\": \"+49 89 1234567\",\n  \"bio\": \"string\",\n  \"allow_message_from\": \"Everyone\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
