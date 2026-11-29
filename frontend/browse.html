@@ -204,7 +204,7 @@
       },
       data() {
         return {
-          isLoggedIn: !!localStorage.getItem('cm_token'),
+          isLoggedIn: !!cmValidToken(),
           myId: null,
           cities: [],
           breeds: [],
@@ -247,7 +247,7 @@
         currentOwnerId() {
           // Decode the owner id from the JWT so we can hide the like button on
           // the current user's own cats. Same approach as messages.html.
-          const token = localStorage.getItem('cm_token')
+          const token = cmValidToken()
           if (!token) return null
           try {
             return parseInt(JSON.parse(atob(token.split('.')[1])).sub)

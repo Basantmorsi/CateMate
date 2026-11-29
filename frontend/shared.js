@@ -27,6 +27,24 @@ function cmVuetify() {
   })
 }
 
+// The saved login token while it is still valid, otherwise null (no token,
+// unreadable, or past its expiry time). Uses the expiry time inside the token,
+// so no request is needed. An expired token is left in place: protected pages
+// then get a 401 from cmFetch and show "Your session expired" on the login page.
+// A token the server rejects for another reason (e.g. a changed key) is only
+// caught by that 401.
+function cmValidToken() {
+  const token = localStorage.getItem('cm_token')
+  if (!token) return null
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const { exp } = JSON.parse(atob(payload))
+    return typeof exp === 'number' && exp * 1000 > Date.now() ? token : null
+  } catch (e) {
+    return null
+  }
+}
+
 const CmNav = {
   // `current` is the page key so the nav can hide the link to the page you're on.
   // One of: home | browse | my-cats | liked | messages | profile | login | register
@@ -35,7 +53,7 @@ const CmNav = {
   },
   data() {
     return {
-      loggedIn: !!localStorage.getItem('cm_token'),
+      loggedIn: !!cmValidToken(),
     }
   },
   methods: {
