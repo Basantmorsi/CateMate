@@ -16,6 +16,9 @@
       <v-main>
         <!-- Hero -->
         <v-container class="py-12 text-center">
+          <v-alert v-if="accountDeleted" type="info" variant="tonal" class="mb-8 mx-auto text-left" max-width="560" closable>
+            Your account was deleted.
+          </v-alert>
           <v-icon icon="mdi-cat" size="80" color="primary" class="mb-4"></v-icon>
           <h1 class="text-h3 font-weight-bold mb-4">Find the perfect mate for your cat</h1>
           <p class="text-h6 text-medium-emphasis mb-8">
@@ -63,6 +66,8 @@
         return {
           breeds: [],
           loading: true,
+          // Set by the profile page after "Delete my account".
+          accountDeleted: new URLSearchParams(window.location.search).has('account_deleted'),
         }
       },
       async mounted() {

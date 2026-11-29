@@ -87,6 +87,10 @@
 
           <!-- Composer -->
           <v-divider></v-divider>
+          <v-alert v-if="otherDeleted" type="info" variant="tonal" density="compact" class="mt-3 flex-0-0">
+            This account was deleted. You can't reply.
+          </v-alert>
+          <template v-else>
           <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mt-2">{{ error }}</v-alert>
           <!-- Which cat the next message is about; defaults to the cat of the conversation -->
           <div v-if="replyCat" class="pt-3">
@@ -139,6 +143,7 @@
               @click="send"
             ></v-btn>
           </div>
+          </template>
         </v-container>
       </v-main>
 
@@ -162,6 +167,7 @@
           me: null,
           otherId: parseInt(params.get('user')),
           otherName: '',
+          otherDeleted: false,
           // Optional cat context carried over from Browse/Liked.
           catId: params.get('cat') ? parseInt(params.get('cat')) : null,
           catName: params.get('catName') || '',
@@ -263,6 +269,7 @@
           const owners = await res.json()
           const owner = owners.find(o => o.id === this.otherId)
           this.otherName = owner ? owner.name : `owner #${this.otherId}`
+          this.otherDeleted = !!(owner && owner.deleted)
         },
         async send() {
           const content = this.draft.trim()

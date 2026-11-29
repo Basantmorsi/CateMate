@@ -113,6 +113,17 @@
                 <v-btn color="primary" variant="flat" prepend-icon="mdi-pencil" @click="startEdit">Edit Profile</v-btn>
               </v-card-actions>
             </v-card>
+
+            <v-card v-if="!editing" rounded="lg" elevation="1" class="mt-6">
+              <v-card-title class="pt-4 px-6 text-subtitle-1 font-weight-bold">Delete account</v-card-title>
+              <v-card-text class="px-6">
+                Deletes your cats with their photos, your likes and your personal details.
+                Messages you sent stay visible to the owners you talked to, from "Deleted account".
+              </v-card-text>
+              <v-card-actions class="px-6 pb-4">
+                <v-btn color="error" variant="outlined" prepend-icon="mdi-account-remove" @click="openDeleteAccount">Delete my account</v-btn>
+              </v-card-actions>
+            </v-card>
           </div>
         </v-container>
       </v-main>
@@ -129,6 +140,27 @@
             <v-spacer></v-spacer>
             <v-btn variant="text" @click="pwDialog = false">Close</v-btn>
             <v-btn color="primary" variant="flat" :loading="pwSaving" @click="changePassword">Change</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <v-dialog v-model="deleteDialog" max-width="460" :persistent="deleting">
+        <v-card rounded="lg">
+          <v-card-title class="pt-5 px-6">Delete your account?</v-card-title>
+          <v-card-text class="px-6">
+            <v-alert v-if="deleteError" type="error" variant="tonal" class="mb-4">{{ deleteError }}</v-alert>
+            <p class="mb-3">
+              This deletes {{ catsText }}, your likes and your personal details.
+              Your messages stay visible to the owners you talked to, from "Deleted account".
+              This can't be undone.
+            </p>
+            <v-text-field ref="deletePassword" v-model="deletePassword" label="Your password" type="password" variant="outlined"
+              autocomplete="current-password" @keydown.enter="deleteAccount"></v-text-field>
+          </v-card-text>
+          <v-card-actions class="px-6 pb-4">
+            <v-spacer></v-spacer>
+            <v-btn variant="text" :disabled="deleting" @click="deleteDialog = false">Cancel</v-btn>
+            <v-btn color="error" variant="flat" :loading="deleting" :disabled="!deletePassword" @click="deleteAccount">Delete my account</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>
@@ -163,7 +195,20 @@
           pwError: '',
           pwSuccess: '',
           pw: { current: '', next: '' },
+          deleteDialog: false,
+          deletePassword: '',
+          deleting: false,
+          deleteError: '',
+          myCatCount: null,
         }
+      },
+      computed: {
+        // "your 3 cats and their photos"; "your cats and their photos" while counting.
+        catsText() {
+          if (this.myCatCount === null) return 'your cats and their photos'
+          if (this.myCatCount === 0) return 'your profile'
+          return this.myCatCount === 1 ? 'your cat and its photos' : `your ${this.myCatCount} cats and their photos`
+        },
       },
       async mounted() {
         if (!localStorage.getItem('cm_token')) { window.location.href = '/login.html'; return }
@@ -284,6 +329,39 @@
             this.pwError = 'Network error. Is the server running?'
           } finally {
             this.pwSaving = false
+          }
+        },
+        async openDeleteAccount() {
+          this.deletePassword = ''
+          this.deleteError = ''
+          this.myCatCount = null
+          this.deleteDialog = true
+          this.$nextTick(() => this.$refs.deletePassword && this.$refs.deletePassword.focus())
+          try {
+            const res = await cmFetch('/cats/')
+            if (res.ok) this.myCatCount = (await res.json()).length
+          } catch (e) { /* keep the general wording */ }
+        },
+        async deleteAccount() {
+          if (!this.deletePassword || this.deleting) return
+          this.deleteError = ''
+          this.deleting = true
+          try {
+            const res = await cmFetch('/owners/me', {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: this.deletePassword }),
+            })
+            if (res.status === 204) {
+              localStorage.removeItem('cm_token')
+              window.location.href = '/?account_deleted=1'
+              return
+            }
+            this.deleteError = cmErrorText(await res.json().catch(() => ({})), 'Could not delete your account. Please try again.')
+          } catch (e) {
+            this.deleteError = 'Network error. Please try again.'
+          } finally {
+            this.deleting = false
           }
         },
         cityName(cityId) {
