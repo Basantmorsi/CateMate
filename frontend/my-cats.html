@@ -158,6 +158,8 @@
             <v-file-input
               v-model="uploadFile"
               label="Upload a photo"
+              hint="Images up to 10 MB"
+              persistent-hint
               accept="image/*"
               prepend-icon="mdi-camera"
               variant="outlined"
@@ -188,6 +190,8 @@
   <script src="/shared.js"></script>
   <script>
     const { createApp } = Vue
+    // Same limit as MAX_PHOTO_BYTES in routers/cats.py (the Cloudinary free plan's limit).
+    const MAX_PHOTO_BYTES = 10 * 1024 * 1024
     const vuetify = cmVuetify()
 
     createApp({
@@ -350,8 +354,10 @@
           if (!this.uploadFile) return
           // v-file-input may yield a File or an array of File depending on Vuetify version
           let file = Array.isArray(this.uploadFile) ? this.uploadFile[0] : this.uploadFile
-          this.uploading = true
           this.photoError = ''
+          // Same limit as the server; saves uploading a file that would be refused.
+          if (file.size > MAX_PHOTO_BYTES) { this.photoError = 'Photo is too large (max 10 MB).'; return }
+          this.uploading = true
           try {
             const fd = new FormData()
             fd.append('image', file)
@@ -362,7 +368,7 @@
             })
             if (!res.ok) {
               const data = await res.json().catch(() => ({}))
-              this.photoError = data.detail || 'Upload failed'
+              this.photoError = typeof data.detail === 'string' ? data.detail : 'Upload failed. Please try again.'
               return
             }
             this.uploadFile = null
@@ -379,7 +385,11 @@
             const res = await cmFetch(`/cats/${this.selectedCat.id}/images/${photoId}`, {
               method: 'DELETE',
             })
-            if (!res.ok && res.status !== 204) { this.photoError = 'Failed to delete photo'; return }
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}))
+              this.photoError = typeof data.detail === 'string' ? data.detail : 'Failed to delete photo. Please try again.'
+              return
+            }
             await this.fetchCatPhotos(this.selectedCat.id)
           } catch (e) {
             this.photoError = 'Network error during delete'

@@ -120,6 +120,9 @@ Ordered task list derived from the Week 1 worksheet. Each task is full-stack (AP
 - [ ] **F4. Clean up the demo data**
   Some seeded or hand-edited records look wrong (cat age -2, an owner in Munich whose saved pin is about 5,400 km away, cat renamed "Miloooooo"). Fix them in the seeds and the local DB, and document how to reseed a fresh database.
 
+- [x] **F5. Clear errors when a photo upload or delete fails** — done 2026-11-29
+  Found while rotating the Cloudinary key: a rejected upload crashed the server with a 500, and My Cats only said "Upload failed". Uploads now refuse non-images (400) and files over 10 MB (413, also checked in the browser) before calling Cloudinary; a file Cloudinary rejects gives 400 and any other Cloudinary failure gives 502 "Couldn't save the photo right now". A failed Cloudinary delete gives 502 and keeps the photo so the owner can retry. The real cause goes to the server log only. If saving the row fails after an upload, the file is removed from Cloudinary again. Tests in `tests/test_cat_photos.py`.
+
 ## Backlog (Nice to have — not planned)
 - Support other pet types beyond cats
 - Pet hosting by neighbours during travel
