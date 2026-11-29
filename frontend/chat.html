@@ -190,7 +190,8 @@
         threadCats() {
           const cats = new Map()
           for (const m of [...this.thread].reverse()) {
-            if (m.cat_id && !cats.has(m.cat_id)) cats.set(m.cat_id, { id: m.cat_id, name: m.cat_name })
+            // No name means the cat no longer exists, so it can't be replied about.
+            if (m.cat_id && m.cat_name && !cats.has(m.cat_id)) cats.set(m.cat_id, { id: m.cat_id, name: m.cat_name })
           }
           if (this.catId && !cats.has(this.catId)) cats.set(this.catId, { id: this.catId, name: this.catName })
           return [...cats.values()]
