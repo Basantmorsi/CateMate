@@ -156,3 +156,19 @@ async function cmFetch(url, options = {}) {
   }
   return res
 }
+
+
+// Readable text for an error response body. 400/404/409 send a string;
+// 422 sends a list of {loc, msg}, shown as "name: String should have at least 1 character".
+function cmErrorText(data, fallback = 'Something went wrong.') {
+  const detail = data && data.detail
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail) && detail.length) {
+    return detail.map(d => {
+      const field = (d.loc || []).slice(1).join('.')  // drop "body"
+      const msg = String(d.msg || '').replace(/^Value error, /, '')
+      return field ? `${field}: ${msg}` : msg
+    }).join('; ')
+  }
+  return fallback
+}

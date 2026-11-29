@@ -40,18 +40,18 @@
 
               <v-card-text v-if="editing" class="px-6">
                 <v-alert v-if="saveError" type="error" variant="tonal" class="mb-4">{{ saveError }}</v-alert>
-                <v-text-field v-model="form.name" label="Full name" variant="outlined" class="mb-3" :counter="100"></v-text-field>
+                <v-text-field v-model="form.name" label="Full name" variant="outlined" class="mb-3" :counter="100" maxlength="100"></v-text-field>
                 <v-row>
                   <v-col cols="6">
                     <v-select v-model="form.gender" label="Gender" :items="genderOptions" variant="outlined"></v-select>
                   </v-col>
                   <v-col cols="6">
-                    <v-text-field v-model.number="form.age" label="Age" type="number" variant="outlined"></v-text-field>
+                    <v-text-field v-model.number="form.age" label="Age" type="number" min="18" max="120" hint="18–120" variant="outlined"></v-text-field>
                   </v-col>
                 </v-row>
                 <v-select v-model="form.city_id" label="City" :items="cities" item-title="name" item-value="id" variant="outlined" class="mb-3" @update:model-value="onCityChange"></v-select>
-                <v-text-field v-model="form.phone_number" label="Phone" variant="outlined" class="mb-3"></v-text-field>
-                <v-textarea v-model="form.bio" label="Bio" variant="outlined" rows="3" class="mb-3"></v-textarea>
+                <v-text-field v-model="form.phone_number" label="Phone" variant="outlined" class="mb-3" maxlength="30" hint="Digits, spaces, +, -, ( and )"></v-text-field>
+                <v-textarea v-model="form.bio" label="Bio" variant="outlined" rows="3" class="mb-3" :counter="500" maxlength="500"></v-textarea>
                 <v-select v-model="form.allow_message_from" label="Accept messages from" :items="['Everyone', 'Same_Gender']" variant="outlined" class="mb-3"></v-select>
 
                 <div class="text-subtitle-2 mb-2">Approximate location</div>
@@ -249,7 +249,7 @@
               body: JSON.stringify(body),
             })
             const data = await res.json()
-            if (!res.ok) { this.saveError = this.errorText(data); return }
+            if (!res.ok) { this.saveError = cmErrorText(data); return }
             this.owner = data
             this.closeEdit()
           } catch (e) {
@@ -257,14 +257,6 @@
           } finally {
             this.saving = false
           }
-        },
-        errorText(data) {
-          // 404/400 send a string; 422 sends a list of {loc, msg}.
-          if (typeof data.detail === 'string') return data.detail
-          if (Array.isArray(data.detail)) {
-            return data.detail.map(d => `${(d.loc || []).slice(1).join('.')}: ${d.msg}`).join('; ')
-          }
-          return 'Something went wrong.'
         },
         openPassword() {
           this.pw = { current: '', next: '' }
@@ -287,7 +279,7 @@
               this.pw = { current: '', next: '' }
               return
             }
-            this.pwError = this.errorText(await res.json())
+            this.pwError = cmErrorText(await res.json().catch(() => ({})))
           } catch (e) {
             this.pwError = 'Network error. Is the server running?'
           } finally {

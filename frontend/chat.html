@@ -125,6 +125,7 @@
               rows="1"
               auto-grow
               max-rows="5"
+              maxlength="2000"
               hide-details
               density="comfortable"
               class="mr-2"
@@ -278,7 +279,7 @@
               }),
             })
             const data = await res.json().catch(() => ({}))
-            if (!res.ok) { this.error = data.detail || 'Failed to send message'; return }
+            if (!res.ok) { this.error = cmErrorText(data, 'Failed to send message'); return }
             this.messages.push(data)
             this.draft = ''
             this.scrollToBottom()

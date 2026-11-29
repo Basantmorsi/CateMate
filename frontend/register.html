@@ -22,7 +22,7 @@
               <v-alert v-if="error" type="error" variant="tonal" class="mb-4">{{ error }}</v-alert>
               <v-alert v-if="success" type="success" variant="tonal" class="mb-4">{{ success }}</v-alert>
 
-              <v-text-field v-model="form.name" label="Full name" prepend-inner-icon="mdi-account-outline" variant="outlined" class="mb-3"></v-text-field>
+              <v-text-field v-model="form.name" label="Full name" prepend-inner-icon="mdi-account-outline" variant="outlined" class="mb-3" maxlength="100"></v-text-field>
               <v-text-field v-model="form.email" label="Email" type="email" prepend-inner-icon="mdi-email-outline" variant="outlined" class="mb-3"></v-text-field>
               <v-text-field
                 v-model="form.password"
@@ -47,7 +47,7 @@
                   ></v-select>
                 </v-col>
                 <v-col cols="6">
-                  <v-text-field v-model.number="form.age" label="Age" type="number" variant="outlined"></v-text-field>
+                  <v-text-field v-model.number="form.age" label="Age" type="number" min="18" max="120" hint="18–120" variant="outlined"></v-text-field>
                 </v-col>
               </v-row>
 
@@ -154,14 +154,6 @@
         },
       },
       methods: {
-        errorText(data) {
-          // 409/404 send a string; 422 sends a list of {loc, msg}.
-          if (typeof data.detail === 'string') return data.detail
-          if (Array.isArray(data.detail)) {
-            return data.detail.map(d => `${(d.loc || []).slice(1).join('.')}: ${d.msg}`).join('; ')
-          }
-          return ''
-        },
         selectedCity() {
           return this.cities.find(c => c.id === this.form.city_id)
         },
@@ -198,7 +190,7 @@
             })
             const data = await res.json()
             if (!res.ok) {
-              this.error = this.errorText(data) || 'Registration failed'
+              this.error = cmErrorText(data, 'Registration failed')
               return
             }
             this.success = 'Account created! Redirecting to login...'

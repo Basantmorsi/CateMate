@@ -70,8 +70,8 @@
           <v-card-text class="px-6">
             <v-alert v-if="formError" type="error" variant="tonal" class="mb-4">{{ formError }}</v-alert>
 
-            <v-text-field v-model="newCat.name" label="Name" variant="outlined" class="mb-3"></v-text-field>
-            <v-text-field v-model.number="newCat.age" label="Age (years)" type="number" variant="outlined" class="mb-3"></v-text-field>
+            <v-text-field v-model="newCat.name" label="Name" variant="outlined" class="mb-3" maxlength="50"></v-text-field>
+            <v-text-field v-model.number="newCat.age" label="Age (years)" type="number" min="0" max="40" hint="0–40" variant="outlined" class="mb-3"></v-text-field>
 
             <v-select
               v-model="newCat.breed_id"
@@ -91,8 +91,8 @@
               class="mb-3"
             ></v-select>
 
-            <v-text-field v-model="newCat.color" label="Color" variant="outlined" class="mb-3"></v-text-field>
-            <v-textarea v-model="newCat.notes" label="Notes (optional)" variant="outlined" rows="2"></v-textarea>
+            <v-text-field v-model="newCat.color" label="Color" variant="outlined" class="mb-3" maxlength="30"></v-text-field>
+            <v-textarea v-model="newCat.notes" label="Notes (optional)" variant="outlined" rows="2" :counter="500" maxlength="500"></v-textarea>
           </v-card-text>
           <v-card-actions class="px-6 pb-5">
             <v-spacer></v-spacer>
@@ -115,8 +115,8 @@
           </v-card-title>
           <v-card-text v-if="editing" class="px-6">
             <v-alert v-if="editError" type="error" variant="tonal" class="mb-4">{{ editError }}</v-alert>
-            <v-text-field v-model="editForm.name" label="Name" variant="outlined" class="mb-3"></v-text-field>
-            <v-text-field v-model.number="editForm.age" label="Age (years)" type="number" variant="outlined" class="mb-3"></v-text-field>
+            <v-text-field v-model="editForm.name" label="Name" variant="outlined" class="mb-3" maxlength="50"></v-text-field>
+            <v-text-field v-model.number="editForm.age" label="Age (years)" type="number" min="0" max="40" hint="0–40" variant="outlined" class="mb-3"></v-text-field>
             <v-select
               v-model="editForm.breed_id"
               label="Breed"
@@ -127,8 +127,8 @@
               class="mb-3"
             ></v-select>
             <v-select v-model="editForm.gender" label="Gender" :items="['MALE', 'FEMALE']" variant="outlined" class="mb-3"></v-select>
-            <v-text-field v-model="editForm.color" label="Color" variant="outlined" class="mb-3"></v-text-field>
-            <v-textarea v-model="editForm.notes" label="Notes (optional)" variant="outlined" rows="2"></v-textarea>
+            <v-text-field v-model="editForm.color" label="Color" variant="outlined" class="mb-3" maxlength="30"></v-text-field>
+            <v-textarea v-model="editForm.notes" label="Notes (optional)" variant="outlined" rows="2" :counter="500" maxlength="500"></v-textarea>
           </v-card-text>
           <v-card-text v-else class="px-6">
             <div class="mb-1"><strong>Age:</strong> {{ selectedCat.age }} · <strong>Color:</strong> {{ selectedCat.color }}</div>
@@ -270,7 +270,7 @@
               body: JSON.stringify(this.newCat),
             })
             const data = await res.json()
-            if (!res.ok) { this.formError = data.detail || 'Failed to add cat'; return }
+            if (!res.ok) { this.formError = cmErrorText(data, 'Failed to add cat'); return }
             this.cats.push(data)
             this.photos = { ...this.photos, [data.id]: [] }
             this.dialog = false
@@ -328,7 +328,7 @@
               body: JSON.stringify(changes),
             })
             const data = await res.json()
-            if (!res.ok) { this.editError = typeof data.detail === 'string' ? data.detail : 'Failed to save changes'; return }
+            if (!res.ok) { this.editError = cmErrorText(data, 'Failed to save changes'); return }
             this.cats = this.cats.map(c => (c.id === data.id ? data : c))
             this.selectedCat = data
             this.finishEdit()
@@ -368,7 +368,7 @@
             })
             if (!res.ok) {
               const data = await res.json().catch(() => ({}))
-              this.photoError = typeof data.detail === 'string' ? data.detail : 'Upload failed. Please try again.'
+              this.photoError = cmErrorText(data, 'Upload failed. Please try again.')
               return
             }
             this.uploadFile = null
@@ -387,7 +387,7 @@
             })
             if (!res.ok) {
               const data = await res.json().catch(() => ({}))
-              this.photoError = typeof data.detail === 'string' ? data.detail : 'Failed to delete photo. Please try again.'
+              this.photoError = cmErrorText(data, 'Failed to delete photo. Please try again.')
               return
             }
             await this.fetchCatPhotos(this.selectedCat.id)
