@@ -126,6 +126,13 @@ class OwnerPublic(BaseModel):
     conversation. No email, phone or location."""
     id: int
     name: str
+    # True for a deleted account (shown as "Deleted account"; can't be messaged).
+    deleted: bool = False
+
+
+class AccountDelete(BaseModel):
+    """Deleting an account needs the password, so an unlocked browser isn't enough."""
+    password: str
 
 
 class LoginRequest(BaseModel):

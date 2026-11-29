@@ -36,6 +36,8 @@ def send_message(data: MessageCreate, session: SessionDep, sender: CurrentOwner)
     recipient = session.get(Owner, data.recipient_id)
     if not recipient:
         raise HTTPException(status_code=404, detail="Recipient not found")
+    if recipient.deleted_at is not None:
+        raise HTTPException(status_code=410, detail="This account was deleted")
 
     # Respect the recipient's messaging privacy preference.
     if recipient.allow_message_from == AllowedGender.B and sender.gender != recipient.gender:

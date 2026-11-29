@@ -1,13 +1,18 @@
+import secrets
+from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, status
 from fastapi.params import Depends
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import func, select
-from CateMate.models.owner import Owner
+from CateMate.models.cat import Cat
+from CateMate.models.like import Like
+from CateMate.models.owner import GenderType, Owner, AllowedGender
 from CateMate.models.city import City
-from CateMate.schemas.owner import OwnerCreate, OwnerRead, OwnerUpdate, OwnerPublic, PasswordChange, LoginRequest
+from CateMate.schemas.owner import AccountDelete, OwnerCreate, OwnerRead, OwnerUpdate, OwnerPublic, PasswordChange, LoginRequest
 from CateMate.utils.hashing import hash_password, verify_password
 from CateMate.utils.auth import create_access_token, CurrentOwner, CurrentOwnerId
 from CateMate.db import SessionDep
+from CateMate.routers.cats import remove_cat_completely
 
 
 router = APIRouter(prefix="/owners", tags=["Owners"])
@@ -114,4 +119,35 @@ def change_my_password(data: PasswordChange, session: SessionDep, owner: Current
 @router.get("/", response_model= list[OwnerPublic], status_code=status.HTTP_200_OK)
 def get_owners(session:SessionDep, owner_id: CurrentOwnerId):
     owners = session.exec(select(Owner).order_by(Owner.name)).all()
-    return owners
+    return [OwnerPublic(id=o.id, name=o.name, deleted=o.deleted_at is not None) for o in owners]
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(data: AccountDelete, session: SessionDep, owner: CurrentOwner):
+    if not verify_password(data.password, owner.password):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password is incorrect")
+
+    # 1. Every cat, with every photo (Cloudinary and database). Each cat is removed
+    #    on its own; if Cloudinary fails (502) the account stays and trying again
+    #    carries on with the cats that are left.
+    for cat in session.exec(select(Cat).where(Cat.owner_id == owner.id)).all():
+        remove_cat_completely(session, cat)
+
+    # 2. The likes I gave, then wipe everything personal. The row stays as an
+    #    empty placeholder: its id is never reused (so an old token can't open a
+    #    new account) and other owners keep their conversations with it.
+    for like in session.exec(select(Like).where(Like.owner_id == owner.id)).all():
+        session.delete(like)
+    owner.name = "Deleted account"
+    owner.email = f"deleted-{owner.id}@deleted.invalid"  # frees the real address
+    owner.password = hash_password(secrets.token_urlsafe(32))  # nobody knows it
+    owner.phone_number = None
+    owner.bio = None
+    owner.age = None
+    owner.gender = GenderType.E
+    owner.latitude = None
+    owner.longitude = None
+    owner.allow_message_from = AllowedGender.A
+    owner.deleted_at = datetime.now(timezone.utc)
+    session.add(owner)
+    session.commit()

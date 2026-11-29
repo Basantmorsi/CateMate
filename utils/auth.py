@@ -56,7 +56,8 @@ def get_optional_owner(session: SessionDep, token: str | None = Depends(oauth2_s
 def get_current_owner(session: SessionDep, owner_id: int = Depends(get_current_user)) -> Owner:
     # A valid token whose owner no longer exists is not a real login.
     owner = session.get(Owner, owner_id)
-    if not owner:
+    # Deleted accounts keep an empty placeholder row; they can't log in either.
+    if not owner or owner.deleted_at is not None:
         raise HTTPException(status_code=401, detail="Invalid token")
     return owner
 

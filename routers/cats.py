@@ -260,6 +260,13 @@ def delete_cat_image(cat_id:int, image_id:int, session:SessionDep, owner_id: Cur
 @router.delete("/{cat_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_cat(cat_id: int, session: SessionDep, owner_id: CurrentOwnerId):
     cat = check_cat_and_owner(cat_id, owner_id, session)
+    remove_cat_completely(session, cat)
+
+
+def remove_cat_completely(session: Session, cat: Cat) -> None:
+    """Delete a cat with every photo (Cloudinary and database) and its likes;
+    messages about it are kept but unlinked. Raises 502 if Cloudinary fails."""
+    cat_id = cat.id
 
     # 1. Photos, one at a time: Cloudinary first, then the row. If Cloudinary
     #    fails the cat is kept; photos already removed stay removed, so trying

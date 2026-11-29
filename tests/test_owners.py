@@ -337,7 +337,7 @@ def test_owner_list_requires_login(client: TestClient):
     assert client.get("/owners/").status_code == 401
 
 
-def test_owner_list_shows_only_id_and_name(client: TestClient, session, make_owner, token_for):
+def test_owner_list_shows_only_id_name_and_deleted(client: TestClient, session, make_owner, token_for):
     me = make_owner(name="Me")
     other = make_owner(name="Other")
     other.phone_number = "+49 123"
@@ -350,7 +350,8 @@ def test_owner_list_shows_only_id_and_name(client: TestClient, session, make_own
     owners = response.json()
     assert {o["id"] for o in owners} == {me.id, other.id}
     for owner in owners:
-        assert set(owner) == {"id", "name"}
+        assert set(owner) == {"id", "name", "deleted"}
+        assert owner["deleted"] is False
 
 
 # ---------- public writes are gone ----------
