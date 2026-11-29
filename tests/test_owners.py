@@ -9,7 +9,7 @@ def _register_payload(email="new@test.com", **overrides):
     payload = {
         "name": "New Owner",
         "email": email,
-        "password": "pass123",
+        "password": "password123",
         "gender": "female",
         "age": 30,
         "city_id": 1,
@@ -308,3 +308,55 @@ def test_seeded_owners_get_city_centre(client: TestClient, session):
     owners = session.exec(select(Owner)).all()
     assert owners
     assert all(o.latitude is not None and o.longitude is not None for o in owners)
+
+
+# ---------- password rule on register ----------
+
+def test_register_password_shorter_than_8_is_rejected(client: TestClient, make_owner):
+    make_owner()
+    response = client.post("/owners/register", json=_register_payload(password="1234567"))
+    assert response.status_code == 422
+
+
+def test_register_password_of_8_is_accepted(client: TestClient, make_owner):
+    make_owner()
+    response = client.post("/owners/register", json=_register_payload(password="12345678"))
+    assert response.status_code == 201
+
+
+def test_login_still_works_for_an_existing_short_password(client: TestClient, make_owner):
+    # make_owner stores "pass123" directly; only new registrations need 8 characters
+    owner = make_owner(email="short@test.com")
+    response = client.post("/owners/login", data={"username": "short@test.com", "password": "pass123"})
+    assert response.status_code == 200
+
+
+# ---------- GET /owners/ is for logged-in owners and shows only id + name ----------
+
+def test_owner_list_requires_login(client: TestClient):
+    assert client.get("/owners/").status_code == 401
+
+
+def test_owner_list_shows_only_id_and_name(client: TestClient, session, make_owner, token_for):
+    me = make_owner(name="Me")
+    other = make_owner(name="Other")
+    other.phone_number = "+49 123"
+    other.latitude, other.longitude = 48.1, 11.5
+    session.add(other)
+    session.commit()
+
+    response = client.get("/owners/", headers=_auth(token_for(me.id)))
+    assert response.status_code == 200
+    owners = response.json()
+    assert {o["id"] for o in owners} == {me.id, other.id}
+    for owner in owners:
+        assert set(owner) == {"id", "name"}
+
+
+# ---------- public writes are gone ----------
+
+def test_countries_and_cities_cannot_be_created_through_the_api(client: TestClient):
+    assert client.post("/countries/", json={"name": "Spain"}).status_code == 405
+    assert client.post("/cities/", json={"name": "Madrid", "country_id": 1}).status_code == 405
+    assert client.get("/countries/").status_code == 200
+    assert client.get("/cities/").status_code == 200

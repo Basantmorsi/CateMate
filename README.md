@@ -186,8 +186,9 @@ The app creates tables with `SQLModel.metadata.create_all`, which does **not** a
 ### Authentication
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/owners/register` | Register a new owner |
+| POST | `/owners/register` | Register a new owner (password at least 8 characters) |
 | POST | `/owners/login` | Login and receive a JWT token |
+| GET | `/owners/` | Names of all owners (`id`, `name` only). Needs a login |
 
 ### Cats
 | Method | Endpoint                 | Description                                       |

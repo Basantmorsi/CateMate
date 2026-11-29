@@ -38,7 +38,7 @@ class OwnerCreate(_LocationMixin):
     age: int | None = None
     city_id: int
     email: str
-    password: str
+    password: str = Field(min_length=8)
     phone_number: str | None = None
     bio: str | None = None
     allow_message_from: Optional[AllowedGender] = AllowedGender.A
@@ -92,6 +92,13 @@ class OwnerRead(BaseModel):
     phone_number: str | None = None
     bio: str | None = None
     allow_message_from: Optional[AllowedGender] = AllowedGender.A
+
+class OwnerPublic(BaseModel):
+    """The little another logged-in owner may see: enough to put a name on a
+    conversation. No email, phone or location."""
+    id: int
+    name: str
+
 
 class LoginRequest(BaseModel):
     email: str

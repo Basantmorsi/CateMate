@@ -16,7 +16,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"PostmanUser\",\n  \"gender\": \"prefer_not_to_say\",\n  \"age\": 30,\n  \"city_id\": 1,\n  \"email\": \"PostmanUser@gmail.com\",\n  \"password\": \"12345\",\n  \"phone_number\": \"string\",\n  \"bio\": \"string\",\n  \"allow_message_from\": \"Everyone\"\n}",
+              "raw": "{\n  \"name\": \"PostmanUser\",\n  \"gender\": \"prefer_not_to_say\",\n  \"age\": 30,\n  \"city_id\": 1,\n  \"email\": \"PostmanUser@gmail.com\",\n  \"password\": \"password123\",\n  \"phone_number\": \"string\",\n  \"bio\": \"string\",\n  \"allow_message_from\": \"Everyone\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -72,7 +72,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "12345",
+                  "value": "password123",
                   "type": "text",
                   "uuid": "df334e09-1da3-4bc5-86ea-114bb92742fe"
                 }
@@ -383,40 +383,6 @@
       "name": "Country",
       "item": [
         {
-          "name": "Create Country",
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"France\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "http://127.0.0.1:8000/countries",
-              "protocol": "http",
-              "host": [
-                "127",
-                "0",
-                "0",
-                "1"
-              ],
-              "port": "8000",
-              "path": [
-                "countries"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
           "name": "Get Countries",
           "request": {
             "auth": {
@@ -454,40 +420,6 @@
             },
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "http://127.0.0.1:8000/cities",
-              "protocol": "http",
-              "host": [
-                "127",
-                "0",
-                "0",
-                "1"
-              ],
-              "port": "8000",
-              "path": [
-                "cities"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Creat City",
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Paris\",\n  \"country_id\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
               "raw": "http://127.0.0.1:8000/cities",
               "protocol": "http",

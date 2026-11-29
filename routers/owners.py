@@ -4,9 +4,9 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import select
 from CateMate.models.owner import Owner
 from CateMate.models.city import City
-from CateMate.schemas.owner import OwnerCreate, OwnerRead, OwnerUpdate, PasswordChange, LoginRequest
+from CateMate.schemas.owner import OwnerCreate, OwnerRead, OwnerUpdate, OwnerPublic, PasswordChange, LoginRequest
 from CateMate.utils.hashing import hash_password, verify_password
-from CateMate.utils.auth import create_access_token, CurrentOwner
+from CateMate.utils.auth import create_access_token, CurrentOwner, CurrentOwnerId
 from CateMate.db import SessionDep
 
 
@@ -104,7 +104,9 @@ def change_my_password(data: PasswordChange, session: SessionDep, owner: Current
     session.commit()
 
 
-@router.get("/", response_model= list[OwnerRead], status_code=status.HTTP_200_OK)
-def get_owners(session:SessionDep):
+# Logged-in owners only, and only id + name: Messages and Chat use it to show who
+# a conversation is with. Contact details and locations are not exposed here.
+@router.get("/", response_model= list[OwnerPublic], status_code=status.HTTP_200_OK)
+def get_owners(session:SessionDep, owner_id: CurrentOwnerId):
     owners = session.exec(select(Owner).order_by(Owner.name)).all()
     return owners
