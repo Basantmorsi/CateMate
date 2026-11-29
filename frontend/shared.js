@@ -192,6 +192,32 @@ function cmErrorText(data, fallback = 'Something went wrong.') {
 }
 
 
+// Owner form checks run in the browser as the user leaves a field, keyed by the
+// API's field names. They mirror the server's rules in schemas/owner.py, which
+// stay in charge: the server checks again and its answer is shown too.
+// Each rule returns true or the message to show (Vuetify's :rules format).
+const CM_OWNER_MESSAGES = {
+  name: 'Enter your name (up to 100 characters)',
+  email: 'Enter a valid email address',
+  password: 'Use at least 8 characters',
+  age: 'Age must be 18–120',
+  city_id: 'A city must be selected',
+}
+
+const CM_OWNER_RULES = {
+  name: v => {
+    const length = String(v ?? '').trim().length
+    return (length >= 1 && length <= 100) || CM_OWNER_MESSAGES.name
+  },
+  // Looser than the server's check; rare addresses it lets through are still refused there.
+  email: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v ?? '').trim()) || CM_OWNER_MESSAGES.email,
+  password: v => String(v ?? '').length >= 8 || CM_OWNER_MESSAGES.password,
+  // Optional: empty is fine, otherwise a whole number from 18 to 120.
+  age: v => v == null || v === '' || (Number.isInteger(v) && v >= 18 && v <= 120) || CM_OWNER_MESSAGES.age,
+  city_id: v => (v != null && v !== '') || CM_OWNER_MESSAGES.city_id,
+}
+
+
 // Server errors grouped by form field, so a page can show each one under its
 // field: { fields: { name: '...', city_id: '...' }, general: ['...'] }.
 // Only the first problem per field is kept. Errors that are not about one

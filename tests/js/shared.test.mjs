@@ -116,3 +116,55 @@ test('empty or missing body: nothing to show', () => {
     assert.deepEqual([...result.general], [])
   }
 })
+
+// --- CM_OWNER_RULES: checks run in the browser as the user leaves a field ---
+// Each rule returns true when the value is fine, otherwise the message to show.
+// They mirror the server's rules in schemas/owner.py.
+
+function ownerRules() {
+  const { context } = loadShared()
+  // Top-level consts are not properties of the context, so read them by name.
+  return {
+    rules: vm.runInContext('CM_OWNER_RULES', context),
+    messages: vm.runInContext('CM_OWNER_MESSAGES', context),
+  }
+}
+
+const RULE_CASES = {
+  name: {
+    ok: ['A', 'Anna Müller', '  Anna  ', 'x'.repeat(100)],
+    bad: ['', '   ', null, undefined, 'x'.repeat(101)],
+  },
+  email: {
+    ok: ['anna@example.com', ' Anna.Mueller@Example.COM ', 'a.b+c@sub.example.de'],
+    bad: ['', 'not-an-email', 'anna@', '@example.com', 'anna@example', 'anna example@test.com', null],
+  },
+  password: {
+    ok: ['12345678', 'password123'],
+    bad: ['', '1234567', null],
+  },
+  age: {
+    ok: [null, undefined, '', 18, 30, 120],
+    bad: [17, 121, -5, 0, 25.5],
+  },
+  city_id: {
+    ok: [1, 7],
+    bad: [null, undefined, ''],
+  },
+}
+
+for (const [field, { ok, bad }] of Object.entries(RULE_CASES)) {
+  test(`${field} rule accepts valid values`, () => {
+    const { rules } = ownerRules()
+    for (const value of ok) assert.equal(rules[field](value), true, `${field}: ${JSON.stringify(value)}`)
+  })
+
+  test(`${field} rule rejects invalid values with the field's message`, () => {
+    const { rules, messages } = ownerRules()
+    for (const value of bad) assert.equal(rules[field](value), messages[field], `${field}: ${JSON.stringify(value)}`)
+  })
+}
+
+test('the city message is the one asked for', () => {
+  assert.equal(ownerRules().messages.city_id, 'A city must be selected')
+})
