@@ -44,6 +44,10 @@ def send_message(data: MessageCreate, session: SessionDep, sender: CurrentOwner)
             detail="This owner only accepts messages from owners of the same gender",
         )
 
+    # A chat page opened before the cat was deleted may still send its id.
+    if data.cat_id is not None and not session.get(Cat, data.cat_id):
+        raise HTTPException(status_code=404, detail="Cat not found")
+
     message = Message(
         sender_id=sender.id,
         recipient_id=data.recipient_id,

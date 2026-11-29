@@ -9,6 +9,8 @@ from CateMate.models.cat import Cat, CatGender
 from CateMate.models.city import City
 from CateMate.models.owner import Owner
 from CateMate.models.catphoto import CatPhoto
+from CateMate.models.like import Like
+from CateMate.models.message import Message
 from CateMate.schemas.cat import CatBrowseRead, CatCreate, CatRead, CatUpdate
 from CateMate.schemas.catphoto import CatPhotoRead
 from CateMate.utils.auth import CurrentOwnerId, OptionalOwner
@@ -253,6 +255,39 @@ def delete_cat_image(cat_id:int, image_id:int, session:SessionDep, owner_id: Cur
     except Exception:
         session.rollback()
         raise HTTPException(status_code=500, detail="Failed to delete image")
+
+
+@router.delete("/{cat_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_cat(cat_id: int, session: SessionDep, owner_id: CurrentOwnerId):
+    cat = check_cat_and_owner(cat_id, owner_id, session)
+
+    # 1. Photos, one at a time: Cloudinary first, then the row. If Cloudinary
+    #    fails the cat is kept; photos already removed stay removed, so trying
+    #    again carries on where it stopped and no row points at a missing file.
+    photos = session.exec(select(CatPhoto).where(CatPhoto.cat_id == cat_id)).all()
+    for photo in photos:
+        try:
+            delete_image(photo.public_id)
+        except cloudinary.exceptions.Error:
+            logger.exception("Cloudinary delete failed for photo %s while deleting cat %s", photo.id, cat_id)
+            raise HTTPException(status_code=502, detail="Couldn't delete the cat's photos right now. Please try again later.")
+        session.delete(photo)
+        session.commit()
+
+    # 2. Likes go, messages stay without the cat, then the cat: all or nothing.
+    #    Nothing may keep the old id, because SQLite can give it to the next new cat.
+    try:
+        for like in session.exec(select(Like).where(Like.cat_id == cat_id)).all():
+            session.delete(like)
+        for message in session.exec(select(Message).where(Message.cat_id == cat_id)).all():
+            message.cat_id = None
+            session.add(message)
+        session.delete(cat)
+        session.commit()
+    except Exception:
+        session.rollback()
+        logger.exception("Deleting cat %s failed", cat_id)
+        raise HTTPException(status_code=500, detail="Failed to delete cat")
 
 
 
